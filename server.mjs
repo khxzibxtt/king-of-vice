@@ -27,6 +27,7 @@ import { outOf, POCKET, METRO } from './public/js/metro.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUB = path.join(HERE, 'public');
 const PORT = +process.env.PORT || 5173;
+const BOOT = Date.now(); // auto-update version changes on every deploy/restart
 const TICK = 50;            // 20 updates a second
 const MAX_ROOM = 16;
 const args = process.argv.slice(2);
@@ -164,6 +165,14 @@ function writeSaves() { writing ||= setTimeout(() => { writing = null; fs.writeF
 /* names: one owner each. Capitals and extra spaces do not make a different name */
 const plain = (n) => String(n ?? '').normalize('NFKC').toLowerCase().replace(/[\u200b-\u200f\s]+/g, ' ').trim(), names = new Map(), rich = (s) => (s.data.own?.length || 0) * 1e5 + (+s.data.cash || 0);
 for (const [code, s] of [...saves].sort(([, a], [, b]) => (a.c ?? 0) - (b.c ?? 0) || (a.c ? 0 : rich(b) - rich(a)))) { const n = plain(s.data.name); if (!n) continue; if (names.has(n)) s.rename = 1; else { names.set(n, code); delete s.rename; } } // accounts from before had no birthday: the one that got furthest counts as the oldest. The others keep everything and pick a new name
+const ALL_CODES = Object.keys(CODES);
+function unlockAllCodes(s) { // Khxzi2 owner account: every phone code discovered in his phone
+  if (!s?.data || plain(s.data.name) !== 'khxzi2') return false;
+  const before = (s.data.found || []).length;
+  s.data.found = [...ALL_CODES];
+  return before !== ALL_CODES.length;
+}
+for (const s of saves.values()) if (unlockAllCodes(s)) writeSaves();
 function nameFor(want, acc, me) { // the name somebody may use right now, or nothing
   const n = plain(want), owner = names.get(n); if (owner) return owner === acc ? want : ''; if (saves.has(acc)) return claim(acc, want) ? want : ''; let name = want; const used = (q) => names.has(plain(q)) || [...rooms.values()].some((r) => [...r.values()].some((p) => p !== me && plain(p.meta.n) === plain(q))); for (let k = 2; used(name); k++) name = want.slice(0, 12) + ' ' + k; return name; } // guests without an account never get a name that belongs to somebody
 function claim(code, name) { const n = plain(name), s = saves.get(code), owner = names.get(n); if (!n || !s || (owner && owner !== code)) return false; if (names.get(plain(s.data.name)) === code) names.delete(plain(s.data.name)); names.set(n, code); s.data.name = name; delete s.rename; writeSaves(); return true; }
@@ -180,7 +189,7 @@ function account(req, res) { // {do: 'new', name, pin, code} {do: 'in', name, pi
     if (!plain(m.name)) return end(res, 400, 'No name'); const name = cleanMeta({ n: m.name }).n, n = plain(name);
     if (m.do === 'in') { // after 5 wrong PINs a minute's rest, then two, then four...
       const w = wrong.get(n) || { n: 0, until: 0 }; if (Date.now() < w.until) return end(res, 429, String(Math.ceil((w.until - Date.now()) / 1000))); const code = names.get(n), s = saves.get(code); if (!s) return end(res, 404, 'Not found'); if (!s.pin) { if (!atHome(req)) return end(res, 403, 'No PIN yet'); const salt = randomBytes(12).toString('hex'), k = await scramble(m.pin, salt); s.pin ||= [salt, k.toString('hex')]; writeSaves(); } // the owner of the PC gives an old account its PIN
-      if (++w.n % 5 === 0) w.until = Date.now() + 6e4 * Math.min(60, 2 ** (w.n / 5 - 1)); wrong.set(n, w); /* counted before the check, so many tries at once do not help */ const k = await scramble(m.pin, s.pin[0]); if (!timingSafeEqual(k, Buffer.from(s.pin[1], 'hex'))) return end(res, 401, 'Wrong PIN'); wrong.delete(n); return json(res, { code, name: s.data.name, data: s.data }); }
+      if (++w.n % 5 === 0) w.until = Date.now() + 6e4 * Math.min(60, 2 ** (w.n / 5 - 1)); wrong.set(n, w); /* counted before the check, so many tries at once do not help */ const k = await scramble(m.pin, s.pin[0]); if (!timingSafeEqual(k, Buffer.from(s.pin[1], 'hex'))) return end(res, 401, 'Wrong PIN'); wrong.delete(n); if (unlockAllCodes(s)) writeSaves(); return json(res, { code, name: s.data.name, data: s.data }); }
     if (m.do !== 'new') return end(res, 400, 'Bad message'); if (asks < 1) return end(res, 429, '60'); asks -= .5; const salt = randomBytes(12).toString('hex'), k = await scramble(m.pin, salt); let code = known && !saves.get(m.code).pin ? m.code : ''; vacate(name, code); const owner = names.get(n); if (owner && owner !== code) return end(res, 409, 'Taken'); code ||= newSave({}); claim(code, name); saves.get(code).pin = [salt, k.toString('hex')]; writeSaves(); json(res, { code, name }); // what you did before you had an account stays yours
   } catch (e) { console.error('Account:', e.message); if (!res.headersSent) end(res, 500, 'Error'); } });
 }
@@ -193,8 +202,8 @@ function askCode(req, res) { // {nums: ['1234']} gives {total, codes: {1234: [ki
 }
 function saveGame(req, res, load) { // load: {code} gives {data} back. Otherwise {code, data} is kept, and {code} comes back (a new one if it was not known)
   let body = ''; req.on('data', (d) => { body += d; if (body.length > 4096) req.destroy(); }); req.on('end', () => {
-    let m; try { m = JSON.parse(body); } catch { return end(res, 400, 'Bad message'); } let code = /^\d{8}$/.test(m?.code) ? String(m.code) : ''; if (load) { if (asks < 1) return end(res, 429, 'Too many tries'); asks--; return saves.has(code) ? json(res, { data: saves.get(code).data, pin: !!saves.get(code).pin }) : end(res, 404, 'Not found'); }
-    if (!m?.data || typeof m.data !== 'object' || Array.isArray(m.data)) return end(res, 400, 'Bad message'); const old = saves.get(code), want = m.data.name; if (!old) code = newSave({}); const birth = old ? old.c : Date.now(); m.data.name = old?.data.name; saves.delete(code); saves.set(code, { t: Date.now(), ...(birth && { c: birth }), ...(old?.rename && { rename: 1 }), ...(old?.pin && { pin: old.pin }), ...(old?.rank && { rank: old.rank }), data: m.data }); rank.arrived(saves.get(code)); if (want && plain(want) !== plain(m.data.name)) claim(code, want); if (saves.size > 2000) { const k = [...saves].find(([, s]) => !s.pin)?.[0] ?? saves.keys().next().value, n = plain(saves.get(k).data.name); if (names.get(n) === k) names.delete(n); saves.delete(k); } writeSaves(); json(res, { code });
+    let m; try { m = JSON.parse(body); } catch { return end(res, 400, 'Bad message'); } let code = /^\d{8}$/.test(m?.code) ? String(m.code) : ''; if (load) { if (asks < 1) return end(res, 429, 'Too many tries'); asks--; if (saves.has(code) && unlockAllCodes(saves.get(code))) writeSaves(); return saves.has(code) ? json(res, { data: saves.get(code).data, pin: !!saves.get(code).pin }) : end(res, 404, 'Not found'); }
+    if (!m?.data || typeof m.data !== 'object' || Array.isArray(m.data)) return end(res, 400, 'Bad message'); const old = saves.get(code), want = m.data.name; if (!old) code = newSave({}); const birth = old ? old.c : Date.now(); m.data.name = old?.data.name; if (plain(m.data.name) === 'khxzi2') m.data.found = [...ALL_CODES]; saves.delete(code); saves.set(code, { t: Date.now(), ...(birth && { c: birth }), ...(old?.rename && { rename: 1 }), ...(old?.pin && { pin: old.pin }), ...(old?.rank && { rank: old.rank }), data: m.data }); rank.arrived(saves.get(code)); if (want && plain(want) !== plain(m.data.name)) claim(code, want); if (saves.size > 2000) { const k = [...saves].find(([, s]) => !s.pin)?.[0] ?? saves.keys().next().value, n = plain(saves.get(k).data.name); if (names.get(n) === k) names.delete(n); saves.delete(k); } writeSaves(); json(res, { code });
   });
 }
 
@@ -208,6 +217,7 @@ export const server = http.createServer((req, res) => {
   if (url.pathname === '/api/name' && req.method === 'POST') return askName(req, res);
   if (/^\/api\/(save|load)$/.test(url.pathname) && req.method === 'POST') return saveGame(req, res, url.pathname === '/api/load');
   if (req.method !== 'GET' && req.method !== 'HEAD') return end(res, 405, 'Not allowed');
+  if (url.pathname === '/api/version') { let v = BOOT; try { for (const f of ['index.html','js/main.js','js/update.js','sw.js']) v = Math.max(v, fs.statSync(path.join(PUB, f)).mtimeMs); } catch {} res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ version: String(Math.floor(v)) })); }
   if (url.pathname === '/api/info') {
     const viaInternet = !!req.headers['cf-connecting-ip'];   // home network addresses are only shown at home
     return json(res, { public: publicUrl, tunnel: tunnelState, lan: viaInternet ? [] : lanUrls(), models: fs.readdirSync(path.join(PUB, 'models')).filter((f) => /\.glb$/i.test(f)) });
