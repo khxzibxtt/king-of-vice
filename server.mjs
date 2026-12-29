@@ -32,7 +32,7 @@ const args = process.argv.slice(2);
 const secretFile = path.join(HERE, 'private.json'), { room: ROOM, codes: CODES } = JSON.parse(fs.readFileSync(fs.existsSync(secretFile) ? secretFile : path.join(HERE, 'private.example.json'), 'utf8')); // the phone codes stay on this PC: the page only asks what one number does
 
 /* ---------- game files ---------- */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.webmanifest': 'application/manifest+json' };
 const packed = new Map();   // compressed copies, so the home internet uploads as little as possible
 
 function sendFile(req, res, urlPath) {
