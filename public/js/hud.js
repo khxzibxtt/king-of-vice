@@ -1,0 +1,124 @@
+// What is drawn on top of the game: the dash, the round map, messages, the phone and the garage menu.
+import * as C from './city.js';
+import { drawMap, toMap } from './map.js';
+import { SPECS } from './physics.js';
+import { PAINTS, PEOPLE } from './models.js';
+import { PARTS, read, write, random } from './wardrobe.js';
+import { GUNS, SHOP } from './guns.js';
+import { PRICE, usd } from './jobs.js';
+import { icon } from './icons.js';
+import { KIT, part, canKit, hasRow } from './bodykit.js';
+import { HOMES } from './config.js';
+import { RIMS, NEON, ENGINES, canRim, canGlow } from './tuning.js';
+export const $ = (id) => document.getElementById(id); for (const b of document.querySelectorAll('[data-icon]')) b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon, 22));
+const font = (n, w = 800) => `${w} ${n}px "Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif`, TAU = Math.PI * 2;
+const pic = (c, w, h) => { const d = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); return g; };
+/* what the numbers do is only on the server. This page gets to know a number when the player types it */
+export const CODES = {}, isSecret = (c) => !!CODES[c] && !['nitro', 'friend', 'home', 'airport', 'boss', 'top'].includes(CODES[c][0]) && !GARAGE.some((g) => g[0] === CODES[c][0]);
+export let HOW_MANY = 0; const nobody = new Set();
+export async function lookup(nums) { // true when the server answered
+  const ask = nums.filter((n) => !CODES[n] && !nobody.has(n)); if (!ask.length) return true;
+  try { const r = await fetch('./api/code', { method: 'POST', body: JSON.stringify({ nums: ask }) }); if (!r.ok) return false; const m = await r.json(); Object.assign(CODES, m.codes); HOW_MANY = m.total; for (const n of ask) if (!CODES[n]) nobody.add(n); return true; } catch { return false; }
+}
+export const GARAGE = [['bmw', '6-speed coupe, sharp handling'], ['sonata', 'Black sedan, smooth and easy'], ['lexus', 'Black SUV, heavy and tough'], ['fortuner', 'Silver V6, goes anywhere'], ['pickup', 'Friends and cargo ride in the back'], ['gtr', 'Twin turbo V6, four-wheel drive'], ['ferrari', 'Red, loud and very fast'], ['truck', 'Slow, but nothing stops it'], ['plane', 'Take off from the beach runway'], ['airliner', '16 seats, waits at the big airport'], ['bike', '0 to 100 in 3 seconds'], ['dirt', 'Light, great for jumps'], ['boat', 'Waits at the wooden pier'], ['heli', 'Lands anywhere, even on roofs'], ['magnet', 'Lifts cars, even with people inside'], ['sub', 'Dives to sunken ships full of treasure']];
+
+export function say(text, time = 2800, still = false) { const e = $('say'); e.textContent = text; e.hidden = false; if (!still) { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; } clearTimeout(say.t); say.t = setTimeout(() => { e.hidden = true; }, time); }
+
+/* ---------- dash: rev arc, speed, gear and nitro ---------- */
+let last = ''; const tiny = matchMedia('(max-height:520px),(max-width:600px)'); // same sizes as in style.css
+export function dash(G) {
+  const v = G.car, fly = v.s.fly || v.soar > 0, kmh = Math.round(Math.abs(fly ? v.speed : v.fwd) * 3.6), gear = fly ? Math.round(v.y - v.s.cg - Math.max(0, C.terrain(v.x, v.z))) : v.gear < 0 ? 'R' : kmh < 1 && !G.gas ? 'N' : v.gear, rev = clampN(fly ? v.lever : (v.rpm - 600) / 7300), key = [kmh, gear, Math.round(rev * 60), Math.round(v.nos * 50), v.boost, v.type, Math.round(G.fuel * 40), Math.round(v.hp / 3), tiny.matches].join(); if (key === last) return; last = key; if (tiny.matches) return strip(G, kmh, fly ? gear + ' m' : gear, rev);
+  const g = pic($('dial'), 240, 128), x = 120, y = 104, r = 88, A0 = Math.PI * 1.03, A1 = Math.PI * 1.97, at = (u) => A0 + (A1 - A0) * u; g.clearRect(0, 0, 240, 128);
+  const glass = g.createLinearGradient(0, 0, 0, 128); glass.addColorStop(0, 'rgba(40,48,70,.62)'); glass.addColorStop(1, 'rgba(10,14,26,.62)'); g.fillStyle = glass; g.beginPath(); g.moveTo(18, 128); g.arc(x, y, r + 14, Math.PI, 0); g.lineTo(222, 128); g.closePath(); g.fill(); g.lineCap = 'butt';
+  const n = 40; for (let k = 0; k < n; k++) { const u = k / n, on = u < rev, red = u > .86; g.strokeStyle = on ? (red ? '#ff2d46' : u > .66 ? '#7a5cff' : u > .4 ? '#2a78ff' : '#36c6ff') : red ? 'rgba(255,45,70,.28)' : 'rgba(255,255,255,.13)'; g.lineWidth = on ? 11 : 9; g.beginPath(); g.arc(x, y, r, at(u) + .008, at(u + 1 / n) - .016); g.stroke(); }
+  if (!fly) { g.font = font(9, 700); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.6)'; for (let k = 1; k <= 7; k++) { const a = at((k * 1000 - 600) / 7300); g.fillText(k, x + Math.cos(a) * (r - 13), y + Math.sin(a) * (r - 13)); } }
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#fff'; g.font = `italic ${font(46, 900)}`; g.fillText(kmh, x, y - 15); g.fillStyle = '#aeb9cd'; g.font = font(11, 700); g.fillText('KM/H', x, y - 1);
+  g.fillStyle = '#ff9d2e'; g.font = `italic ${font(fly ? 15 : 24, 900)}`; g.fillText(fly ? gear + ' m' : gear, x + 62, y - 14); g.fillStyle = '#aeb9cd'; g.font = font(9, 700); g.fillText(fly ? 'HEIGHT' : 'GEAR', x + 62, y - 2);
+  g.fillText('FUEL', x - 62, y - 2); g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(x - 76, y - 24, 28, 9); g.fillStyle = G.fuel < .15 ? '#ff4d5e' : '#e8edf7'; g.fillRect(x - 76, y - 24, 28 * G.fuel, 9);
+  if (v.hp < 99) { g.fillStyle = '#aeb9cd'; g.fillText('CAR', x - 20, y - 55); g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(x - 8, y - 62, 38, 7); g.fillStyle = harm(v.hp); g.fillRect(x - 8, y - 62, 38 * v.hp / 100, 7); } // only when it is damaged
+  g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(44, 111, 152, 8); g.fillStyle = v.boost ? '#d6a8ff' : '#36e6ff'; g.fillRect(44, 111, 152 * v.nos, 8); g.fillStyle = '#aeb9cd'; g.font = font(9, 800); g.textAlign = 'right'; g.fillText('NOS', 40, 119);
+  const m = [['#53c0ff', 0], ['#1b3f8f', 6], ['#ff2d46', 12]]; for (const [c, d] of m) { g.fillStyle = c; g.beginPath(); g.moveTo(203 + d, 119); g.lineTo(207 + d, 119); g.lineTo(211 + d, 111); g.lineTo(207 + d, 111); g.fill(); }
+}
+function strip(G, kmh, gear, rev) { // phones: a slim strip at the top, so nothing covers the car or the road
+  const g = pic($('dial'), 128, 50), v = G.car, bar = (x, w, u, c) => { g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x, 39, w, 5); g.fillStyle = c; g.fillRect(x, 39, w * u, 5); }; g.clearRect(0, 0, 128, 50); g.fillStyle = 'rgba(16,22,38,.68)'; g.strokeStyle = 'rgba(255,255,255,.2)'; g.beginPath(); g.roundRect(.5, .5, 127, 49, 15); g.fill(); g.stroke();
+  for (let k = 0; k < 19; k++) { const u = k / 19; g.fillStyle = u < rev ? (u > .86 ? '#ff2d46' : u > .66 ? '#7a5cff' : u > .4 ? '#2a78ff' : '#36c6ff') : 'rgba(255,255,255,.16)'; g.fillRect(7 + k * 6, 5, 5, 4); }
+  g.textBaseline = 'alphabetic'; g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = `italic ${font(25, 900)}`; g.fillText(kmh, 54, 33); g.fillStyle = '#ff9d2e'; g.font = `italic ${font(v.s.fly || v.soar ? 13 : 21, 900)}`; g.fillText(gear, 120, 33); g.textAlign = 'left'; g.fillStyle = '#c3cde0'; g.font = font(9, 700); g.fillText('KM/H', 58, v.s.fly || v.soar ? 20 : 33); g.font = font(8, 800); g.fillText('NOS', 7, 45); g.fillText('FUEL', 73, 45);
+  bar(26, 41, v.nos, v.boost ? '#d6a8ff' : '#36e6ff'); bar(95, 26, G.fuel, G.fuel < .15 ? '#ff4d5e' : '#e8edf7'); if (v.hp < 99) { g.fillStyle = harm(v.hp); g.fillRect(7, 46, 114 * v.hp / 100, 2.5); }
+}
+const harm = (hp) => (hp < 30 ? '#ff4d5e' : hp < 65 ? '#ffb02e' : '#4dff88'); // how the car is doing
+const clampN = (v) => Math.max(0, Math.min(1, v));
+
+/* ---------- health, gun and crosshair ---------- */
+let lifeWas = '';
+export function life(G, f, aim) {
+  const hp = Math.max(0, Math.round(f.hp)), g = GUNS[f.gun], ammo = !g.clip ? '' : f.load > 0 ? 'Reloading' : f.ammo[f.gun] + ' / ' + g.clip, key = [hp, f.gun, ammo, G.seated, aim, f.mark > .2, Math.round(f.flash * 20), f.dead > 0, f.zoomed, f.scoped].join(); if (key === lifeWas) return; lifeWas = key;
+  $('life').setAttribute('aria-valuenow', hp); $('life').firstElementChild.style.width = hp + '%'; $('life').classList.toggle('low', hp < 35); $('gun').hidden = G.seated && !f.armed && (!G.input.touch || (G.driving && G.car.s.arm)); $('gunname').textContent = G.seated && !f.armed ? 'Gun' : g.name; $('ammo').textContent = ammo; $('aim').hidden = !aim || f.scoped; $('aim').className = (f.mark > .2 ? 'hit ' : '') + (f.zoomed ? 'near' : ''); $('hurt').style.opacity = f.dead > 0 ? .85 : f.flash * .8;
+}
+
+let starsWas = ''; export function wanted(n, hiding) { const key = n + (hiding ? 'h' : ''); if (key === starsWas) return; starsWas = key; const e = $('stars'); e.hidden = !n; e.innerHTML = '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i>'; e.classList.toggle('hiding', hiding); e.setAttribute('aria-label', `Wanted: ${n} of 5 stars`); }
+
+/* ---------- money and the job you are doing ---------- */
+let cashWas = '', lineWas = ''; export function purse(jobs) {
+  const g = jobs.gain, key = jobs.cash + '|' + (g ? g.n : ''); if (key !== cashWas) { cashWas = key; $('money').textContent = usd(jobs.cash); $('gain').textContent = g ? (g.n > 0 ? '+' : '−') + usd(Math.abs(g.n)) : ''; $('gain').className = g && g.n < 0 ? 'less' : ''; }
+  const l = jobs.line, k = l ? l.text + l.far + l.info + l.time : ''; if (k === lineWas) return; lineWas = k; $('job').hidden = !l; if (!l) return; $('jobtext').textContent = l.text; $('jobinfo').textContent = [l.time, l.info, l.far].filter(Boolean).join('  '); $('jobinfo').className = l.low ? 'low' : '';
+}
+
+/* ---------- round map with the cyan ring ---------- */
+export function mini(G, yaw, traffic, parked) {
+  const e = $('mini'), S = e.clientWidth || 130, g = pic(e, S, S), R = S / 2, me = G.seated ? G.car : G.w, px = S / (G.seated ? 190 + Math.min(150, G.car.speed * 2.4) : 130); g.clearRect(0, 0, S, S); g.save(); g.beginPath(); g.arc(R, R, R - 3, 0, TAU); g.clip(); drawMap(g, R, R, me.x, me.z, yaw, px);
+  for (const [o, p, color] of [[G.map?.way, G.map?.path, '#d58bff'], [G.gps?.goal, G.gps?.path, '#ffd23a']]) { if (!o) continue; g.strokeStyle = color; g.lineWidth = 4; g.lineJoin = g.lineCap = 'round'; g.beginPath(); g.moveTo(R, R); for (const [x, z] of p) { const [a, b] = toMap(x, z, me.x, me.z, yaw, px); g.lineTo(R + a, R + b); } g.stroke(); let [a, b] = toMap(o.x, o.z, me.x, me.z, yaw, px); const l = Math.hypot(a, b), m = R - 10; if (l > m) { a *= m / l; b *= m / l; } g.fillStyle = color; g.strokeStyle = '#1a1200'; g.lineWidth = 2; g.beginPath(); g.arc(R + a, R + b, 5.4, 0, TAU); g.fill(); g.stroke(); }
+  const dot = (x, z, c, r) => { const [a, b] = toMap(x, z, me.x, me.z, yaw, px); if (a * a + b * b > R * R) return; g.fillStyle = c; g.beginPath(); g.arc(R + a, R + b, r, 0, TAU); g.fill(); }; for (const c of traffic) if (c.cop) { if (c.on) dot(c.x, c.z, c.gone ? '#555' : performance.now() % 500 < 250 ? '#ff3b4e' : '#5a96ff', 3.6); } else dot(c.x, c.z, 'rgba(255,255,255,.75)', 1.6); for (const s of parked) if (!s.taken && !s.house) dot(s.x, s.z, '#ffd23a', 2.6); if (!G.driving && !G.away) dot(G.v.x, G.v.z, '#36a2ff', 3.4);
+  for (const f of G.friends.values()) { if (!f.at) continue; let [a, b] = toMap(f.at[0], f.at[2], me.x, me.z, yaw, px); const l = Math.hypot(a, b), m = R - 9; if (l > m) { a *= m / l; b *= m / l; } g.fillStyle = '#3cff7a'; g.strokeStyle = '#04140a'; g.lineWidth = 1.5; g.beginPath(); g.arc(R + a, R + b, 4.4, 0, TAU); g.fill(); g.stroke(); }
+  G.deep?.draw(g, R, (x, z) => toMap(x, z, me.x, me.z, yaw, px));
+  { const near = C.stations.reduce((p, s) => (Math.hypot(s.cx - me.x, s.cz - me.z) < Math.hypot(p.cx - me.x, p.cz - me.z) ? s : p)), fly = G.seated && G.car.s.fly, sail = G.seated && G.car.s.boat; // petrol and repair signs. What you need stays in sight at the edge
+    const sign = (x, z, c, need, draw) => { let [a, b] = toMap(x, z, me.x, me.z, yaw, px); const l = Math.hypot(a, b), m = R - 11; if (l > m) { if (!need) return; a *= m / l; b *= m / l; } g.save(); g.translate(R + a, R + b); if (need) g.scale(1.25, 1.25); g.fillStyle = c; g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath(); g.roundRect(-5.5, -5.5, 11, 11, 3); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.lineWidth = 1.2; g.beginPath(); draw(); g.stroke(); g.restore(); };
+    const pump = () => { g.fillRect(-3.2, -3.2, 3.8, 6.4); g.moveTo(.8, -1); g.lineTo(2.8, .2); g.lineTo(2.8, 2.6); }, tool = () => { g.lineWidth = 1.9; g.moveTo(-3, 3); g.lineTo(.8, -.8); g.moveTo(3.2, -1.6); g.arc(1.6, -1.6, 1.7, 0, 4.6); };
+    for (const s of C.stations) { sign(s.cx + 3, s.cz + 3, '#d3266e', !fly && !sail && s === near && G.seated && G.fuel < .3, pump); sign(s.cx - 19.5, s.cz - 20, '#e07b12', !fly && !sail && s === near && G.seated && G.car.hp < 60, tool); } sign(C.BANK.x, C.BANK.z - 12, '#8a6a1c', false, () => { g.font = font(10); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', 0, .8); }); for (const [n, h] of C.HOUSES.entries()) sign(h.x1 - 4, h.wall - 2, G.owns(HOMES[n].id) ? '#2f9e55' : '#66708a', false, () => { g.moveTo(-3.4, .2); g.lineTo(0, -3.2); g.lineTo(3.4, .2); g.moveTo(-2.2, 0); g.lineTo(-2.2, 3); g.lineTo(2.2, 3); g.lineTo(2.2, 0); }); for (const b of C.BERTHS) sign(b.x, b.z, '#1f6fd6', sail && Math.abs(b.x - me.x) < 500 && (G.fuel < .3 || G.car.hp < 60), () => { g.moveTo(0, -3.4); g.lineTo(0, 3.2); g.moveTo(-3.2, .6); g.quadraticCurveTo(-2.6, 3.2, 0, 3.2); g.quadraticCurveTo(2.6, 3.2, 3.2, .6); g.moveTo(-1.7, -1.6); g.lineTo(1.7, -1.6); }); if (fly) { const h = me.x > 500 ? C.HANGARS[2] : C.HANGARS[0]; sign(h.x, h.z, '#e07b12', G.fuel < .3 || G.car.hp < 60, tool); } }
+  g.restore(); const face = G.seated ? G.car.yaw : G.w.yaw; g.save(); g.translate(R, R); g.rotate(yaw - face); g.fillStyle = '#fff'; g.strokeStyle = '#06121c'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6.5); g.lineTo(0, 3); g.lineTo(-6, 6.5); g.closePath(); g.stroke(); g.fill(); g.restore();
+  g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2; g.beginPath(); g.arc(R, R, R - 2, 0, TAU); g.stroke(); const [a, b] = toMap(me.x, me.z - 1000, me.x, me.z, yaw, 1), l = Math.hypot(a, b), nx = R + a / l * (R - 11), ny = R + b / l * (R - 11); g.fillStyle = '#07111c'; g.beginPath(); g.arc(nx, ny, 7.5, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = font(10); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', nx, ny + .5);
+}
+
+/* ---------- who is online: tap the player count ---------- */
+export class Online {
+  constructor(on) { this.on = on; $('who').onclick = () => this.open(); $('closeonline').onclick = () => this.open(false); $('ask').onclick = () => on.link(); } // on: {link(), friend(id), watch(id)}
+  open(on = $('online').hidden) { if (on) this.on.opened(); $('online').hidden = !on; $('who').setAttribute('aria-expanded', on); this.ids = ''; }
+  update(G) {
+    if ($('online').hidden) return; const me = G.seated ? G.car : G.w, all = [{ id: 0, name: G.name + ' (you)', what: G.seated ? 'In the ' + SPECS[G.car.type].name : 'On foot' }];
+    for (const f of G.friends.values()) all.push({ id: f.id, name: f.p.meta.n, what: !f.s ? 'Joining...' : (f.driving ? 'In the ' + f.spec.name : 'On foot') + ', ' + Math.round(Math.hypot(f.at[0] - me.x, f.at[2] - me.z)) + ' m away' });
+    const ids = all.map((p) => p.id + p.name).join(), box = $('players'); if (ids !== this.ids) { // new list only when somebody comes or goes, so a tap never misses its button
+      this.ids = ids; $('howmany').textContent = all.length === 1 ? '1 player online' : all.length + ' players online'; box.replaceChildren(...all.map((p) => { const d = document.createElement('div'), n = document.createElement('b'), s = document.createElement('span'); d.className = 'player'; n.textContent = p.name; d.append(n, s); if (p.id) for (const [t, act] of [['Go to', 'friend'], ['Watch', 'watch']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', t + ' ' + p.name); b.onclick = () => this.on[act](p.id); d.append(b); } return d; }));
+    } all.forEach((p, k) => { const [, s, , b] = box.children[k].children; if (s.textContent !== p.what) s.textContent = p.what; if (b) { const on = G.watching === p.id, t = on ? 'Stop' : 'Watch'; if (b.textContent !== t) { b.textContent = t; b.classList.toggle('on', on); b.setAttribute('aria-label', (on ? 'Stop watching ' : 'Watch ') + p.name); } } });
+  }
+}
+
+/* ---------- garage menu ---------- */
+export class Menu {
+  constructor(on) { // on: {car(type), gun(n), paint(n), who(n), time(name), steer(mode), sound(), quality(mode), file(kind, file), play(), link()}
+    this.on = on; this.notes = {}; for (const [type, note] of GARAGE) this.car(type, note);
+    for (const n of SHOP) { const b = document.createElement('button'); b.type = 'button'; b.dataset.gun = n; b.innerHTML = `<b>${GUNS[n].name}</b><span></span>`; b.onclick = () => on.gun(n); $('arms').append(b); }
+    for (let n = 0; n < PAINTS.length; n++) if (n < 6 || n > 8) this.paint(n); /* a body kit: one row for every part */ this.kit = KIT.map(([name, of], k) => { const row = document.createElement('div'), add = (tag, text) => { const e = document.createElement(tag); if (tag === 'button') { e.type = 'button'; e.setAttribute('aria-label', name + (text === '\u2039' ? ', previous' : ', next')); } e.textContent = text; row.append(e); return e; }; row.className = 'step'; const b = add('b', name), l = add('button', '\u2039'), v = add('span', ''), r = add('button', '\u203a'); v.setAttribute('aria-live', 'polite'); const go = (d) => () => on.tune(3 + k, (this.has[k] + d + of.length) % of.length); l.onclick = go(-1); r.onclick = go(1); $('kits').append(row); return { row, v, b, name, of }; }); this.has = KIT.map(() => 0); const dot = (box, key, k) => ([name, c], n) => { const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', key === 'neon' && n === 9 ? 'conic-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red)' : c); b.title = name; b.setAttribute('aria-label', name); b.dataset[key] = n; b.onclick = () => on.tune(k, n); $(box).append(b); }; RIMS.forEach(dot('rims', 'rim', 0)); NEON.forEach(dot('neons', 'neon', 1)); ENGINES.forEach((name, n) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.engine = n; b.innerHTML = `<b>${name}</b><span></span>`; b.onclick = () => on.tune(2, n); $('engines').append(b); }); [...PEOPLE, ['My own']].forEach(([name], n) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.dataset.who = n; b.onclick = () => on.who(n); $('whos').append(b); });
+    this.fit();
+    for (const b of document.querySelectorAll('#menu [data-time]')) b.onclick = () => on.time(b.dataset.time); for (const b of document.querySelectorAll('#menu [data-sky]')) b.onclick = () => on.sky(b.dataset.sky); for (const b of document.querySelectorAll('button[data-steer]')) b.onclick = () => on.steer(b.dataset.steer); for (const b of document.querySelectorAll('button[data-quality]')) b.onclick = () => on.quality(b.dataset.quality); $('mute').onclick = document.querySelector('[data-sound]').onclick = () => on.sound(); $('share').onclick = () => on.link(); $('menu').querySelector('form').onsubmit = (e) => { e.preventDefault(); on.play(); };
+    for (const b of document.querySelectorAll('#menu [data-file]')) b.onclick = () => { this.kind = b.dataset.file; $('glb').value = ''; $('glb').click(); }; $('glb').onchange = (e) => { const f = e.target.files[0]; if (f) on.file(this.kind, f); };
+  }
+  /* your own character: one row for every choice */
+  fit() {
+    const box = $('looks'), el = (tag, text, up) => { const e = document.createElement(tag); if (tag === 'button') e.type = 'button'; e.textContent = text; up.append(e); return e; }, put = (k, n) => { const l = read(this.look); l[k] = n; this.on.look(write(l), k); };
+    el('button', 'Surprise me', box).onclick = () => this.on.look(random(true), 'all'); this.rows = {};
+    for (const [k, name, of] of PARTS) { const row = el('div', '', box), color = of[0][0] === '#'; row.className = color ? 'tone' : 'step'; const b = el('b', name, row); if (color) { const dots = el('div', '', row); dots.className = 'dots'; this.rows[k] = { row, all: of.map((c, n) => { const d = el('button', '', dots); d.style.setProperty('--c', c); d.setAttribute('aria-label', name + ' ' + (n + 1)); d.onclick = () => put(k, n); return d; }) }; }
+      else { const go = (d) => () => put(k, (read(this.look)[k] + d + of.length) % of.length), a = el('button', '\u2039', row), v = el('span', '', row), z = el('button', '\u203a', row); a.setAttribute('aria-label', name + ', previous'); z.setAttribute('aria-label', name + ', next'); v.setAttribute('aria-live', 'polite'); a.onclick = go(-1); z.onclick = go(1); this.rows[k] = { row, v, of }; } }
+  }
+  looks(code, on) { // shows what your character wears; hides what makes no difference
+    this.look = code; $('looks').hidden = !on; const l = read(code), off = { beard: l.body, hatc: !l.hat || l.hat === 8, hairc: !l.hair && !l.beard, print: l.top === 7, extrac: l.extra < 3 && l.top !== 4 && l.top !== 7 }; for (const [k, r] of Object.entries(this.rows)) { r.row.hidden = !!off[k]; if (r.v) r.v.textContent = r.of[l[k]]; else r.all.forEach((d, n) => { d.classList.toggle('on', n === l[k]); d.setAttribute('aria-pressed', n === l[k]); }); }
+  }
+  car(type, note) { this.notes[type] = note; const b = document.createElement('button'); b.type = 'button'; b.dataset.car = type; b.innerHTML = `<b>${SPECS[type].name}</b><span>${note}</span>`; b.onclick = () => this.on.car(type); $('cars').append(b); }
+  paint(n) { const [name, c] = PAINTS[n], b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', n === 7 ? 'conic-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red)' : PAINTS[n][3] ? `radial-gradient(circle at 30% 35%,${PAINTS[n][3][0]} 0 24%,transparent 25%),radial-gradient(circle at 72% 60%,${PAINTS[n][3][1]} 0 22%,transparent 23%),radial-gradient(circle at 40% 82%,${PAINTS[n][3][2]} 0 18%,transparent 19%),${c}` : c); b.title = name; b.setAttribute('aria-label', name); b.dataset.paint = n; b.onclick = () => this.on.paint(n); $('paints').append(b); }
+  // what things cost, as long as you do not have them
+  prices(has, sure) { for (const [q, key] of [['car', (d) => d.car], ['gun', (d) => 'g' + d.gun]]) for (const b of document.querySelectorAll(`#menu [data-${q}]`)) { const k = key(b.dataset), own = has(k), text = own ? (q === 'car' ? this.notes[k] : 'Yours') : sure === k ? `Tap again to buy for ${usd(PRICE[k])}` : usd(PRICE[k]); b.classList.toggle('sale', !own); if (b.lastChild.textContent !== text) b.lastChild.textContent = text; } }
+  parts(s, has, sure) { // what fits on this car, and what it costs
+    const cost = (k) => (has(k) ? '' : sure === k ? `, tap again to buy for ${usd(PRICE[k])}` : `, ${usd(PRICE[k])} for all cars`); $('kitbox').hidden = !canKit(s.type); this.kit.forEach((q, k) => { this.has[k] = part(s.tune[3] || 0, k); q.row.hidden = !hasRow(s.type, k); q.v.textContent = q.of[this.has[k]]; q.b.textContent = q.name + (has('kit' + k) ? '' : sure === 'kit' + k ? ': tap again' : ' ' + usd(PRICE['kit' + k])); }); $('rimbox').hidden = !canRim(s.type); $('neonbox').hidden = !canGlow(s.type); $('rimname').textContent = RIMS[s.tune[0]][0] + cost('rims'); $('neonname').textContent = NEON[s.tune[1]][0] + cost('neon'); $('enginename').textContent = s.boss ? 'Boss engine: nothing is faster' : '';
+    for (const b of $('engines').children) { const n = +b.dataset.engine, k = 'e' + n + s.type, own = !n || has(k); b.lastChild.textContent = !n ? 'As it was built' : own ? `+${n * 20}% power` : sure === k ? `Buy for ${usd(PRICE[k])}?` : usd(PRICE[k]); b.classList.toggle('sale', !own); } $('engines').hidden = s.boss;
+  }
+  // shows what is chosen
+  mark(s) { const set = (q, key, v) => document.querySelectorAll(`:is(#menu,#phone) [data-${q}]`).forEach((b) => { const on = b.dataset[q] === String(v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); set('car', 'car', s.type); set('paint', 'paint', s.paint); set('rim', 'rim', s.tune[0]); set('neon', 'neon', s.tune[1]); set('engine', 'engine', s.tune[2]); set('who', 'who', s.who); this.looks(s.look, s.who === 2); set('time', 'time', s.time); set('sky', 'sky', s.sky); set('steer', 'steer', s.steer); set('quality', 'quality', s.quality); $('mute').textContent = document.querySelector('[data-sound]').textContent = s.sound ? 'Sound: on' : 'Sound: off'; $('carname').textContent = SPECS[s.type].name; const p = s.spec; $('carinfo').textContent = p.fly ? `Top speed ${Math.round(p.vmax * 3.6)} km/h` : `Top speed ${Math.round(p.vmax * 3.6)} km/h, ${Math.round(p.power / 745.7)} hp`; $('paintname').textContent = PAINTS[s.paint]?.[0] || 'Factory colour'; }
+}

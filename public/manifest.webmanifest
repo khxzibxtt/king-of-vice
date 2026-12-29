@@ -1,0 +1,25 @@
+{
+  "name": "Kings of Vice",
+  "short_name": "Kings of Vice",
+  "description": "An open-world city game you play in the browser with your friends. Drive, fly, dive, race, work and pull off heists together.",
+  "display": "standalone",
+  "background_color": "#0a1020",
+  "theme_color": "#0a1020",
+  "icons": [
+    {
+      "src": "./img/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "./img/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "./img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

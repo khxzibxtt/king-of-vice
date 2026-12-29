@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a1020">
+<meta name="color-scheme" content="only dark">
+<meta name="darkreader-lock">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Kings of Vice</title>
+<meta name="application-name" content="Kings of Vice">
+<meta name="apple-mobile-web-app-title" content="Kings of Vice">
+<meta name="description" content="An open-world city game you play in the browser with your friends. Drive, fly, dive, race, work and pull off heists together.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kings of Vice">
+<meta property="og:title" content="Kings of Vice">
+<meta property="og:description" content="An open-world city game you play in the browser with your friends. Drive, fly, dive, race, work and pull off heists together.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="./img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./img/icon-180.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Game"></canvas>
+
+<div id="hud" hidden>
+  <div id="pour" hidden><b>Tank</b><span><i></i></span><em></em></div>
+  <div id="scope" aria-hidden="true" hidden><div class="glass"><i class="v"></i><i class="h"></i><em style="--n:1">1</em><em style="--n:2">2</em><em style="--n:3">3</em><em style="--n:4">4</em><em style="--n:5">5</em><em style="--n:6">6</em><u></u></div><b id="scopetext"></b><span class="air"><i id="air"></i></span></div>
+  <canvas id="mini" role="button" aria-label="Open the map" title="Map (M)"></canvas>
+  <div id="life" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i></i></div>
+  <div id="deep" hidden><span id="deepwhat"></span> <b id="deepnum"></b><i><u id="deepbar"></u></i></div>
+  <button type="button" id="who" aria-expanded="false" aria-controls="online">Connecting...</button>
+  <button type="button" id="talkto" aria-label="Write to your friends" aria-expanded="false" aria-controls="write" title="Chat (Enter)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-5 4.5V17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg></button>
+  <div id="talk" class="scroll" role="log" aria-label="Messages"></div>
+  <div id="cash" aria-label="Your money"><b id="money"></b><i id="gain"></i></div>
+  <div id="stars" role="img" hidden></div>
+  <div id="job" hidden><span id="jobtext" role="status"></span><b id="jobinfo"></b><button type="button" data-do="nojob" aria-label="Stop this job">✕</button></div>
+  <button type="button" id="join" data-do="join" title="Join the race (J)" hidden></button>
+  <div id="count" role="status"></div>
+  <div id="combo" aria-hidden="true"></div>
+  <div id="waypin" aria-hidden="true" hidden><i></i><b id="pinfar"></b></div>
+  <nav id="bar">
+    <button type="button" data-do="cam" data-icon="view" aria-label="Change view" title="Change view (C)"><span>View</span></button>
+    <button type="button" data-do="phone" data-icon="mobile" aria-label="Phone" title="Phone (P)"><span>Phone</span></button>
+    <button type="button" data-do="menu" data-icon="getcar" aria-label="Garage and settings" title="Garage (Esc)"><span>Garage</span></button>
+  </nav>
+  <div id="dash">
+    <canvas id="dial" aria-hidden="true"></canvas>
+    <button type="button" id="mode" data-do="mode" title="Grip or drift tyres (G)">GRIP</button>
+    <button type="button" id="lc" data-do="launch" title="Launch control (L)">LC</button>
+  </div>
+  <button type="button" id="gun" data-do="gun" title="Next weapon (Q, or 1 to 6)"><b id="gunname">Fists</b><span id="ammo"></span></button>
+  <button type="button" id="unwatch" data-do="unwatch" hidden>Stop watching</button>
+  <div id="act" hidden></div>
+  <div id="reel" hidden><div><small id="reeltext" role="status"></small><label>Fish<span><i id="reelnear"></i></span></label><label>Line<span><i id="reeltight"></i></span></label></div><button type="button" id="reelbtn">REEL</button></div>
+  <div id="xp" role="status" hidden><b id="xphead"></b><span id="xptext"></span><div class="xpbar"><i id="xpbar"></i></div></div>
+  <section id="mech" aria-label="Working on the car" hidden></section>
+  <section id="shop" class="stall" aria-label="Shop" hidden><header><b></b><button type="button" class="x">Close</button></header><div class="tabs"><button type="button" data-tab="buy">Buy</button><button type="button" data-tab="sell">Sell</button></div><p id="shopnote"></p><div id="shoplist"></div><button type="button" id="shoppay" class="go" hidden></button></section>
+  <section id="two" aria-label="Together with your friend" hidden><header><b id="twohead"></b><button type="button" id="twoquit">Leave</button></header>
+    <div id="twocode"><p>Tell your friend this number:</p><div class="big"><b id="twoshow"></b><button type="button" id="twosay">Send in chat</button></div><p>Type the number from your friend:</p><output id="twotyped"></output><div id="twokeys"></div></div>
+    <div id="twolight"><b></b></div><div id="tworoles" hidden></div></section>
+  <section id="cook" class="stall" aria-label="Kitchen" hidden><header><b>KITCHEN</b><button type="button" class="x">Close</button></header><p id="cooknote" role="status" aria-live="polite"></p><div id="dishes"></div><div id="cookbar" hidden><i></i><u></u></div><button type="button" id="cookhit" class="go" hidden></button></section>
+  <section id="inspect" class="scroll" aria-label="Vehicle check" hidden></section>
+  <div id="aim" aria-hidden="true" hidden></div>
+  <div id="hurt" aria-hidden="true"></div>
+  <p id="keys-hint"></p>
+</div>
+
+<section id="online" aria-label="Players online" hidden>
+  <div class="top"><b id="howmany">Players online</b><button type="button" id="closeonline" aria-label="Close the list">✕</button></div>
+  <div id="players" class="scroll"></div>
+  <button type="button" id="ask" class="wide">Copy invite link</button>
+</section>
+
+<form id="write" hidden><input id="words" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Write to your friends" aria-label="Your message"><button type="submit">SEND</button><button type="button" id="stopchat" aria-label="Close">✕</button></form>
+
+<p id="say" role="status" hidden></p>
+
+<section id="phone" aria-label="Phone" hidden>
+  <button type="button" id="hang" aria-label="Close phone"></button>
+  <div id="screen">
+    <div id="status"><span id="clock">12:00</span><span id="island" role="status"></span><span class="right"><span id="signal" role="img" aria-label="Online"><i></i><i></i><i></i><i></i></span><span id="battery" role="img" aria-label="Battery"><i id="batt"></i></span></span></div>
+    <div id="home"><p id="bigclock" aria-hidden="true">12:00</p><div id="grid"></div><div id="dock"></div></div>
+    <div id="app" hidden>
+      <div class="head"><button type="button" id="back" aria-label="Home screen"></button><b id="apphead"></b></div>
+      <div class="scroll">
+        <section data-app="phone"><output id="num" class="empty">Type a code</output><div id="keys"></div><h3 id="foundhead">Codes: none found yet</h3><p id="foundhow">Codes are secret numbers. Type one, and it stays here for you.</p><div id="found" class="rows"></div></section>
+        <section data-app="messages"><p id="nomail">No messages yet. Everyone in your game can read what you write here.</p><div id="mails" role="log"></div><form id="mail"><input id="mailtext" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Message" aria-label="Your message"><button type="submit">Send</button></form></section>
+        <section data-app="contacts"><button type="button" id="invite" class="wide">Copy invite link</button><h3>In your game</h3><p id="nobody">No friends here yet. Send them the invite link.</p><div id="people" class="rows"></div></section>
+        <section data-app="garage"><h3>Your vehicle now</h3><div id="mycar" class="rows"></div><h3>Bring me a vehicle</h3><div id="mycars" class="rows"></div></section>
+        <section data-app="homes"><div id="homes"></div></section>
+        <section data-app="wallet"><div id="card"><small>Balance</small><b id="balance"></b></div><h3>Send money</h3><p id="nopay">Nobody to send money to. Friends in your game appear here.</p><div id="pay"></div><h3>Latest</h3><p id="nolog">Nothing yet. Do a job to earn money.</p><div id="log"></div></section>
+        <section data-app="bag"><p id="nobag">Your bag is empty. Buy food, first aid and car parts in the shops next to the petrol stations.</p><div id="bag" class="rows"></div></section>
+        <section data-app="jobs"><div id="level"><b id="lvl"></b><span id="lvlxp"></span><div class="xpbar"><i id="lvlbar"></i></div><small id="lvlnext"></small></div><div id="jobs"></div></section>
+        <section data-app="tasks"><div id="chores" class="tasks"></div></section>
+        <section data-app="fish"><h3 id="fishhead"></h3><p>Stand still at the water, on a pier, or stop a boat. Then tap FISH. Rare fish come at certain places, at night, or in the rain.</p><div id="fishlog"></div></section>
+        <section data-app="auction"><h3>Car auction, every 15 minutes</h3><div id="lots"></div></section>
+        <section data-app="missions"><h3>Now</h3><p id="now"></p><h3>With friends (2 or more)</h3><div id="crewjobs" class="rows"></div><h3>Races</h3><div id="races" class="rows"></div><h3>Drift contest</h3><p>Drive a car into a drift zone, slow down and tap START DRIFT RUN. You have 60 seconds.</p><div id="drifts" class="rows"></div></section>
+        <section data-app="photos"><p id="photohead">Photos</p><p id="nophotos">No photos yet. Open Camera to take one.</p><div id="photos"></div></section>
+        <section data-app="music"><button type="button" id="radio" class="wide">Radio: Vice FM 107</button></section>
+        <section data-app="settings">
+          <h3>Sound</h3><div class="picks"><button type="button" data-sound>Sound: on</button></div>
+          <h3>Picture</h3><div class="picks"><button type="button" data-quality="auto">Auto</button><button type="button" data-quality="fast">Fast</button><button type="button" data-quality="sharp">Sharp</button></div>
+          <h3>Touch steering</h3><div class="picks"><button type="button" data-steer="wheel">Wheel</button><button type="button" data-steer="buttons">Buttons</button></div>
+          <h3><label for="sens">Look around speed</label></h3><input id="sens" type="range" min="0.4" max="2" step="0.1">
+          <h3><label for="flysens">Fighter jet: stick speed</label></h3><input id="flysens" type="range" min="0.5" max="1.6" step="0.1">
+          <h3>Fighter jet: levels itself</h3><div class="picks"><button type="button" data-flag="level on">On</button><button type="button" data-flag="level off">Off</button></div>
+          <h3>Camera shake</h3><div class="picks"><button type="button" data-flag="shake on">On</button><button type="button" data-flag="shake off">Off</button></div>
+          <h3>Phone</h3><div class="picks"><button type="button" data-theme="dark">Dark</button><button type="button" data-theme="light">Light</button></div><div id="walls"></div>
+          <h3>Your save number</h3><p id="saveno">It appears here after a minute of playing.</p>
+        </section>
+      </div>
+    </div>
+    <button type="button" id="homebar" aria-label="Home screen"><i></i></button>
+  </div>
+</section>
+
+<section id="mapbox" aria-label="Map" hidden>
+  <canvas id="bigmap" aria-label="Map of the city. Drag to move, tap to set a marker"></canvas>
+  <div id="mapkinds" class="scroll" role="group" aria-label="What to show"></div>
+  <button type="button" id="mapclose" data-icon="close" aria-label="Close the map"></button>
+  <div id="mapzoom"><button type="button" id="mapin" aria-label="Closer">+</button><button type="button" id="mapout" aria-label="Farther">−</button><button type="button" id="mapme" data-icon="aim" aria-label="Where I am"></button></div>
+  <p id="maptip">Tap the map to set a marker</p>
+  <div id="mapcard" hidden><div><b id="mapname"></b><span id="mapfar"></span></div><button type="button" id="mapgone">Remove</button></div>
+</section>
+
+<section id="camera" aria-label="Camera" hidden>
+  <div id="flash" aria-hidden="true"></div>
+  <button type="button" id="camclose" aria-label="Close the camera">✕</button>
+  <div class="lens"><output id="lensis" for="lens">1.0×</output><input id="lens" type="range" min="1" max="8" step="0.1" value="1" aria-label="Zoom"></div>
+  <div class="snap"><button type="button" id="lastshot" aria-label="Look at your last photo" disabled></button><button type="button" id="shutter" aria-label="Take a photo"></button><button type="button" id="flip" aria-pressed="false">Selfie</button></div>
+</section>
+<section id="picture" aria-label="Photo" hidden><img id="pic" alt=""><div class="snap"><button type="button" id="picclose">Back</button><button type="button" id="picsave">Download</button><button type="button" id="picgone">Delete</button></div></section>
+
+<section id="menu" aria-label="Garage">
+  <form id="garage" class="scroll" autocomplete="off">
+    <h1><img src="./img/logo.svg" alt="KINGS OF VICE"></h1>
+    <div id="door" class="picks" role="group" aria-label="Account"><button type="button" data-door="in">Log in</button><button type="button" data-door="new">New account</button></div>
+    <label for="name" id="namelabel">Username</label>
+    <input id="name" maxlength="14" placeholder="Shown on your number plate" autocapitalize="off" autocomplete="off" enterkeyhint="done" spellcheck="false" aria-describedby="nameno">
+    <div id="pinbox"><label for="pin" id="pinlabel">PIN</label><div class="pinrow"><input id="pin" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="nameno"><span id="digits" class="picks" role="group" aria-label="How long"><button type="button" data-digits="4">4 digits</button><button type="button" data-digits="6">6 digits</button></span></div></div>
+    <p id="nameno" role="alert" hidden></p>
+    <div class="picks" id="doorgo"><button type="button" id="enter"></button><button type="button" id="logout">Log out</button></div><p id="doorsay" class="small" role="status"></p>
+    <h2>Vehicle</h2><div id="cars"></div>
+    <h2>Weapons</h2><div id="arms"></div>
+    <h2>Paint <span id="paintname"></span></h2><div id="paints" class="dots"></div>
+    <div id="rimbox"><h2>Rims <span id="rimname"></span></h2><div id="rims" class="dots"></div></div>
+    <div id="neonbox"><h2>Neon under the car <span id="neonname"></span></h2><div id="neons" class="dots"></div></div>
+    <div id="kitbox"><h2>Body kit <span>one price for all cars</span></h2><div id="kits"></div></div>
+    <h2>Engine <span id="enginename"></span></h2><div id="engines"></div>
+    <h2>Character</h2><div id="whos" class="picks"></div><div id="looks" hidden></div>
+    <h2>Time of day</h2><div class="picks"><button type="button" data-time="auto">Day and night</button><button type="button" data-time="sunny">Sunny</button><button type="button" data-time="golden">Golden</button><button type="button" data-time="sunset">Sunset</button><button type="button" data-time="night">Night</button></div>
+    <h2>Weather</h2><div class="picks"><button type="button" data-sky="auto">Changes</button><button type="button" data-sky="clear">Clear</button><button type="button" data-sky="rain">Rain</button><button type="button" data-sky="storm">Storm</button></div>
+    <details><summary>Settings</summary>
+      <h2>Touch steering</h2><div class="picks"><button type="button" data-steer="wheel">Wheel</button><button type="button" data-steer="buttons">Buttons</button></div>
+      <h2>Picture</h2><div class="picks"><button type="button" data-quality="auto">Automatic</button><button type="button" data-quality="fast">Fast</button><button type="button" data-quality="sharp">Sharp</button></div>
+      <h2>Sound</h2><div class="picks"><button type="button" id="mute">Sound: on</button></div>
+    </details>
+    <details><summary>Add your own 3D model (.glb)</summary>
+      <p>Pick what the file is. It shows up on your screen only.</p>
+      <div class="picks"><button type="button" data-file="car">Car</button><button type="button" data-file="person">Character</button><button type="button" data-file="building">Building</button></div><input id="glb" type="file" accept=".glb,model/gltf-binary" hidden>
+    </details>
+    <details id="help"><summary>Controls</summary>
+      <dl>
+        <dt>W A S D</dt><dd>Drive or walk</dd><dt>Space</dt><dd>Handbrake, or jump on foot</dd><dt>Shift</dt><dd>Nitro, or run on foot</dd><dt>F</dt><dd>Get into the vehicle next to you, or out. With none near, it brings your car</dd><dt>V</dt><dd>The other seat it offers (drive or passenger)</dd><dt>B, K, U</dt><dd>Open or close hoods and trunks, take, put, drop or pick up things, inspect</dd><dt>Z</dt><dd>Crouch, or stand up. In a plane: landing gear</dd><dt>X</dt><dd>Lie down on foot. In a vehicle: change seat</dd><dt>Sniper</dt><dd>Right click looks through the scope, the wheel zooms, Shift holds your breath. Mark 1 is for 100 m, 2 for 200 m</dd><dt>E</dt><dd>Horn, or punch and shoot on foot</dd><dt>1 to 6, Q</dt><dd>Pick a weapon, also in a car</dd><dt>Left click</dt><dd>Punch or shoot, also out of a car. Hold it for automatic guns</dd><dt>Right click</dt><dd>Zoom in to aim. Esc frees the mouse</dd><dt>C</dt><dd>Next camera</dd><dt>Mouse drag</dt><dd>Look around. Wheel zooms</dd><dt>G</dt><dd>Grip or drift tyres</dd><dt>L</dt><dd>Launch control: hold W and S, then let go of S</dd><dt>P</dt><dd>Phone</dd><dt>M</dt><dd>Map. Tap it to set a marker</dd><dt>Enter</dt><dd>Write to your friends</dd><dt>J</dt><dd>Join a friend's race</dd><dt>N</dt><dd>Radio</dd><dt>T</dt><dd>Day and night, or stay at one time</dd><dt>R</dt><dd>Put the car back on its wheels. In a race: back to the last checkpoint. On foot: reload</dd><dt>Esc</dt><dd>Garage</dd><dt>Plane</dt><dd>W more power, S less, A and D turn, arrow up climbs, arrow down dives</dd><dt>Helicopter</dt><dd>Arrow up and down: height. W and S: forward and back. A and D turn. Arrow left and right tilt sideways</dd>
+      </dl>
+    </details>
+    <p class="small">Fan-made game. Not made by or linked to Rockstar Games.</p>
+  </form>
+  <div class="go"><button type="button" id="share" class="plain">Copy invite link</button><button type="submit" id="go" form="garage" disabled>Loading the city...</button></div>
+</section>
+<div id="show" aria-hidden="true"><b id="carname"></b><span id="carinfo"></span></div>
+<noscript>This game needs JavaScript.</noscript>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

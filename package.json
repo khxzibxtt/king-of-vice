@@ -1,0 +1,14 @@
+{
+  "name": "kings-of-vice",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test.mjs && node test-crew.mjs && node test-law.mjs && node test-team.mjs && node test-work.mjs && node test-metro.mjs && node test-sea.mjs && node test-fair.mjs && node test-magnet.mjs && node test-sky.mjs && node test-jail.mjs && node test-spy.mjs && node test-fish.mjs && node test-drift.mjs && node test-auction.mjs && node test-jobs.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "description": "A 3D open-world multiplayer game that runs in the browser"
+}

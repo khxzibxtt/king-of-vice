@@ -1,0 +1,28 @@
+// Fishing: the right fish at the right place and time, the line, paid once, and nobody can cheat. Runs by itself or from test.mjs.
+import assert from 'node:assert/strict';
+import { Fishing } from './fish.mjs';
+import { water, chances, run, FISH } from './public/js/fishes.js';
+import { hourAt, skyFor, DAY } from './public/js/hours.js';
+import { TYPES } from './public/js/config.js';
+
+const room = new Map(), paid = [], ranks = new Map(), rank = { of: (p) => { if (!ranks.has(p.id)) ranks.set(p.id, {}); return ranks.get(p.id); }, give: (p, o) => paid.push([p.id, o]) }, boats = new Map(), crew = { carOf: (p) => boats.get(p.id) || null, where: (p) => boats.get(p.id)?.o || (p.state && { x: p.state[17], y: p.state[18], z: p.state[19] }) };
+const f = new Fishing(room, crew, rank); let now = 1.7e12, ids = 1; const at = (p, x, y, z, yaw, hp = 100) => { const s = Array(60).fill(0); s[17] = x; s[18] = y; s[19] = z; s[20] = yaw; s[25] = hp; p.state = s; }, player = () => { const p = { id: ids++, meta: { n: 'P' + ids }, log: [], send(t) { this.log.push(JSON.parse(t)); } }; room.set(p.id, p); at(p, 8, .1, 140, 0); return p; };
+const ask = (p, op, a) => f.ask(p, op, a, 0, now), pass = (s, g) => { for (let k = 0; k < s * 4; k++) { now += 250; g?.(); f.tick(now); } }, me = (p, g) => p.log.filter((m) => m.me && g(m)).at(-1);
+
+/* what lives where */
+const when = (test) => { for (let s = 0; s < 4e5; s += 60) if (test(s)) return s; throw new Error('never'); }, night = (s) => hourAt(s) < 6 || hourAt(s) > 19.5, day = when((s) => !night(s) && !skyFor(s)), dark = when((s) => night(s) && !skyFor(s)), wet = when((s) => skyFor(s) > 0), has = (kind, s, n) => chances(kind, s).some(([k]) => FISH.list[k].name === n);
+assert.ok(has('d', day, 'Marlin') && !has('d', dark, 'Marlin') && !has('p', day, 'Marlin')); assert.ok(has('p', dark, 'Ghost ray') && !has('p', day, 'Ghost ray')); assert.ok(has('p', wet, 'Storm shark') && !has('p', day, 'Storm shark')); assert.ok(has('s', day, 'Golden koi') && !has('d', day, 'Golden koi')); assert.equal(DAY, 1440);
+for (const k of 'spd') for (const s of [day, dark, wet]) { const l = chances(k, s), of = (r) => l.filter(([i]) => FISH.list[i].rare === r).reduce((a, q) => a + q[1], 0); assert.ok(Math.abs(l.reduce((a, q) => a + q[1], 0) - 1) < 1e-9); assert.ok(of(0) > of(1) && of(1) > of(2) && of(3) < .04 && of(4) < .02, `${k}: seldom is seldom`); }
+assert.equal(water(40, 5, 0), null, 'no fish on the road'); assert.equal(water(0, 260, 0, 1).kind, 'd'); assert.equal(water(8, 140, 0).kind, 'p');
+
+/* the line: careful wins, holding on breaks it, doing nothing loses it, and the size of the steps does not matter */
+for (const fish of FISH.list) { let win = 0; for (let k = 0; k < 60; k++) { const q = { seed: k * 7, power: fish.power, t: 0, near: .3, tight: 0, hold: 0 }; while (!q.end && q.t < 120) { q.hold = +(q.hold ? q.tight < .7 : q.tight < .3); run(q, q.t + .25); } win += q.end === 'in'; } assert.ok(win > 54, `${fish.name} can be caught: ${win} of 60`); }
+{ const q = { seed: 3, power: .9, t: 0, near: .3, tight: 0, hold: 1 }; run(q, 60); assert.equal(q.end, 'snap'); const z = { seed: 3, power: .5, t: 0, near: .3, tight: 0, hold: 0 }; run(z, 200); assert.equal(z.end, 'gone'); }
+
+const a = player(), b = player(), catchOne = (p) => { assert.equal(ask(p, 'cast'), undefined); pass(FISH.wait[1] + 1, () => { if (f.list.get(p.id)?.st === 1) ask(p, 'strike'); const q = f.list.get(p.id); if (q?.st === 2) ask(p, 'reel', +(q.hold ? q.tight < .7 : q.tight < .3)); }); for (let k = 0; k < 400 && f.list.has(p.id); k++) pass(.25, () => { const q = f.list.get(p.id); if (q?.st === 2) ask(p, 'reel', +(q.hold ? q.tight < .7 : q.tight < .3)); }); };
+at(b, 40, .1, 5, 0); assert.equal(ask(b, 'cast'), 'dry'); at(b, 8, .1, 140, 0); assert.equal(ask(b, 'strike'), 'no', 'no rod in the water'); assert.equal(ask(b, 'reel', 1), 'no');
+catchOne(a); const got = me(a, (m) => m.got); assert.ok(got, JSON.stringify(a.log.slice(-3))); assert.equal(paid.length, 1); const fish = FISH.list[got.got[0]]; assert.equal(paid[0][1].cash, Math.round(got.got[1] * fish.price)); assert.equal(paid[0][1].xp, FISH.rare[fish.rare].xp); assert.ok(b.log.some((m) => m.id === a.id && m.st === 0) && b.log.some((m) => m.id === a.id && m.st === -1), 'friends see the rod');
+assert.equal(ask(a, 'reel', 1), 'no'); assert.equal(paid.length, 1, 'paid once'); assert.deepEqual(rank.of(a).fish[got.got[0]], [1, got.got[1]]); for (let k = 0; k < 6; k++) catchOne(a); assert.equal(Object.values(rank.of(a).fish).reduce((s, q) => s + q[0], 0), paid.length, 'every fish is in the log');
+{ /* too early, too late, walking away, down */ ask(b, 'cast'); now += 500; ask(b, 'strike'); assert.equal(me(b, (m) => m.over).over, 'early'); ask(b, 'cast'); pass(FISH.wait[1] + 3); assert.equal(me(b, (m) => m.over).over, 'late'); ask(b, 'cast'); at(b, 8, .1, 130, 0); pass(.5); assert.equal(me(b, (m) => m.over).over, 'left'); at(b, 8, .1, 140, 0); ask(b, 'cast'); at(b, 8, .1, 140, 0, 0); pass(.5); assert.ok(!f.list.has(b.id)); at(b, 8, .1, 140, 0); }
+{ /* boats */ const c = { type: TYPES.indexOf('boat'), o: { x: 0, y: 0, z: 260, fx: 0, fz: 1, speed: 0 } }; boats.set(b.id, c); assert.equal(ask(b, 'cast'), undefined); assert.equal(f.list.get(b.id).kind, 'd'); const late = player(); f.hello(late); assert.ok(late.log.some((m) => m.id === b.id && m.st === 0), 'late joiners see it'); ask(b, 'pack'); c.o.speed = 9; assert.equal(ask(b, 'cast'), 'no', 'not while driving'); c.o.speed = 0; c.type = 0; assert.equal(ask(b, 'cast'), 'no', 'not from a car'); }
+console.log('ok  fishing  (places, day and night, rain, the line, the log, paid once)');

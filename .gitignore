@@ -1,0 +1,27 @@
+# installed again with "npm install"
+node_modules/
+
+# private: the real phone codes, player accounts and PINs, notes with player names
+private.json
+saves*.json
+*.pdf
+HOW TO LOG IN.md
+PART-*-REPORT.md
+
+# the copy that friends play, made from public/
+live/
+
+# downloaded program, see README
+tools/cloudflared*
+
+# test pages
+public/t.html
+public/t-*.js
+public/v.html
+
+# computer leftovers
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.claude/
