@@ -112,7 +112,7 @@ export function water(x, z, t) {
 
 /* ---------- the city ---------- */
 export const solids = [], signs = [], palms = [], trees = [], lamps = [], blocks = [], cylinders = [];
-const NEON = [[0, .9, 1], [1, .15, .75], [1, .5, .05], [.5, .2, 1], [.1, 1, .5], [1, .85, .2]];
+const NEON = [[0, .9, 1], [1, .15, .75], [1, .5, .05], [.5, .2, 1], [.1, 1, .5], [1, .85, .2], [1, .25, .25], [.25, .85, 1]];
 const R = rng(20257), pick = (a) => a[Math.floor(R() * a.length)], cell = (v) => Math.max(3.2, Math.round(v / 3.2) * 3.2);
 let seedNo = 1;
 export function solid(x0, x1, y0, y1, z0, z1, o = {}) {

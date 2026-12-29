@@ -15,7 +15,7 @@ export function makeSurfaces(S, aniso) { // plain colours at first, the real pic
 
 export function makeSigns() { // glowing neon words, 2 columns by 4 rows
   const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 1024); g.textAlign = 'center'; g.textBaseline = 'middle';
-  const words = [['VICE CLUB', '#ff2fa8'], ['HOTEL', '#35e8ff'], ['CASINO', '#ffcf3a'], ['24/7', '#49ff7a'], ['OCEAN BAR', '#38b6ff'], ['ARCADE', '#c45bff'], ['PIZZA', '#ff5a36'], ['AIRPORT', '#ffffff']];
+  const words = [['VICE CLUB', '#ff2fa8'], ['HOTEL', '#35e8ff'], ['CASINO', '#ffcf3a'], ['24/7', '#49ff7a'], ['ROOFTOP BAR', '#38b6ff'], ['KARAOKE', '#c45bff'], ['PIZZA', '#ff5a36'], ['AIRPORT', '#ffffff']];
   words.forEach(([w, col], i) => { const x = (i % 2) * 512 + 256, y = Math.floor(i / 2) * 256 + 128; let s = 120; do { g.font = `italic 900 ${s}px "Segoe Script","Brush Script MT","Trebuchet MS",sans-serif`; s -= 4; } while (g.measureText(w).width > 440); g.shadowColor = col; g.fillStyle = col; g.shadowBlur = 42; g.fillText(w, x, y); g.shadowBlur = 18; g.fillText(w, x, y); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.82)'; g.fillText(w, x, y); g.lineWidth = 5; g.strokeStyle = col; g.strokeText(w, x, y); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
