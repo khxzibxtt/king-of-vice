@@ -34,7 +34,18 @@ const T = {}; export const known = (x, z) => grid.has(cell(x) * GN + cell(z));
 export function under(x, z, top, y) { // what you stand on here. y: the ground without the metro
   if (!known(x, z)) return y; for (const h of holes) if (inside(h, x, z)) return h.y(x, z); const near = rail(x, z, T), bed = T.y - .3; if (near) for (const h of trench) if (inside(h, x, z)) return min(y, bed);
   if (top < -1.3) { for (const r of rooms) if (inside(r, x, z)) return r.y(x, z); return near && abs(T.d) <= METRO.wall && bed < y - 2 ? bed : y; }
+  /* a car already down on the track (tunnel slope, trench or viaduct) stays on the rail bed:
+     without this the street terrain above the tunnel pops it back up to the surface */
+  if (near && abs(T.d) <= METRO.wall && bed <= top && bed > top - 3) return bed;
   return near && bed > y && bed <= top && abs(T.d) < 2.3 ? bed : y;
+}
+export function onRail(x, y, z) { return known(x, z) && rail(x, z, T) && abs(T.d) <= METRO.wall && y > T.y - 1.6 && y < T.y + 2.4; } // down on the metro track, tunnel or viaduct
+export function railSqueeze(v, hx, hz, baseY, topY) { // tunnel walls / viaduct guardrail for a vehicle: keeps a car driving in the tunnel or on the metro rail
+  if (!known(v.x, v.z) || !rail(v.x, v.z, T)) return; const bed = T.y - .3; if (baseY < bed - 1.2 || baseY > bed + 2 || abs(T.d) > 6) return;
+  const diff = v.yaw - T.yaw, aligned = abs(sin(diff)) < .65; if (!aligned && bed > -2) return; // crossing the track at street level is still allowed
+  const extent = abs(sin(diff)) * hz + abs(cos(diff)) * hx, far = T.d < 0 ? max(.3, 1.55 - extent) : max(.45, METRO.wall - extent); // platforms sit on the negative side, 1.6 m from the centre
+  if (abs(T.d) > far) { const k = T.d - Math.sign(T.d) * far, gx = cos(T.yaw), gz = -sin(T.yaw); v.x -= gx * k; v.z -= gz * k; const lat = v.vx * gx + v.vz * gz; if (lat * Math.sign(T.d) > 0) { v.vx -= gx * lat; v.vz -= gz * lat; } }
+  const ceil = T.y + METRO.top; if (ceil < -.2 && topY > ceil) { v.y -= topY - ceil; v.vy = min(0, v.vy); } // tunnel ceiling
 }
 export const below = (x, y, z) => y < -1.3 && known(x, z) && (rooms.some((r) => inside(r, x, z)) || (rail(x, z, T) && abs(T.d) < METRO.wall + .1 && T.y < -1)); // in a tunnel or a station under the street
 export function squeeze(w, r = .34) { // the walls and the ceiling of the tunnel. The walls of the stations are ordinary boxes

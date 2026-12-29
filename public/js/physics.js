@@ -1,7 +1,7 @@
 // How cars, the plane, people and props move. No graphics in here, so test.mjs can check it.
 import { ground, newGround, water, near, shore, sight, clamp, terrain, SEA, THINGS, snap } from './city.js';
 import { STANCE, DEEP, MAGNET, AIR } from './config.js';
-import { squeeze, below } from './metro.js';
+import { squeeze, below, onRail, railSqueeze } from './metro.js';
 import { TUNE } from './config.js';
 export const GRAV = 13;
 const kmh = (v) => v / 3.6, DROOP = 0.13;
@@ -126,7 +126,7 @@ export class Vehicle {
     }
     if (s.sled && !this.sunk) { const n = g, K = contacts ? 60 : 22, a = R[4] * n.nz - R[5] * n.ny, b = R[5] * n.nx - R[3] * n.nz, c = R[3] * n.ny - R[4] * n.nx; tx += (a * K - this.wx * 7) * this.ix; ty += b * K * this.iy; tz += (c * K - this.wz * 7) * this.iz; } // two runners lie flat on the snow, and it comes down the way the hill goes
     /* water: four floats, so the car pitches and rolls on the waves */
-    let sunk = 0; if (s.boat) sunk = (s.sub ? this.dive : this.sail).call(this, inp, t, F, v, push, (a, b, c) => { tx += a; ty += b; tz += c; }); else if (!s.perfect && this.y - s.cg < SEA + 1.4 && shore(this.x, this.z) > -8) { const k = clamp((this.soak - TUNE.floats) / 5, 0, 1), most = 2.4 - 1.4 * k, lift = 1 - .45 * k; /* it floats for a moment, fills up and goes down */ for (let i = 0; i < 4; i++) { const lx = (i % 2 ? -1 : 1) * s.hx * .85, ly = -s.cg + .1, lz = (i < 2 ? 1 : -1) * s.hz * .75, rx = R[0] * lx + R[3] * ly + R[6] * lz, ry = R[1] * lx + R[4] * ly + R[7] * lz, rz = R[2] * lx + R[5] * ly + R[8] * lz, d = water(this.x + rx, this.z + rz, t) - (this.y + ry); if (d <= 0) continue;
+    let sunk = 0; if (s.boat) sunk = (s.sub ? this.dive : this.sail).call(this, inp, t, F, v, push, (a, b, c) => { tx += a; ty += b; tz += c; }); else if (!s.perfect && this.y - s.cg < SEA + 1.4 && shore(this.x, this.z) > -8 && !below(this.x, this.y, this.z) && !onRail(this.x, this.y - s.cg, this.z)) /* a tunnel under the city is not the sea */ { const k = clamp((this.soak - TUNE.floats) / 5, 0, 1), most = 2.4 - 1.4 * k, lift = 1 - .45 * k; /* it floats for a moment, fills up and goes down */ for (let i = 0; i < 4; i++) { const lx = (i % 2 ? -1 : 1) * s.hx * .85, ly = -s.cg + .1, lz = (i < 2 ? 1 : -1) * s.hz * .75, rx = R[0] * lx + R[3] * ly + R[6] * lz, ry = R[1] * lx + R[4] * ly + R[7] * lz, rz = R[2] * lx + R[5] * ly + R[8] * lz, d = water(this.x + rx, this.z + rz, t) - (this.y + ry); if (d <= 0) continue;
       const u = clamp(d / (.5 + s.cg * .25), 0, most), cx = this.vx + this.wy * rz - this.wz * ry, cy = this.vy + this.wz * rx - this.wx * rz, cz = this.vz + this.wx * ry - this.wy * rx, a = Math.min(1, u) * m / 4; sunk += Math.min(1, u) / 4; const drag = 1.2 + Math.hypot(cx, cz) * .05; push(rx, ry, rz, -cx * a * drag, m * GRAV / 4 * u * lift - cy * a * 2.6, -cz * a * drag); } }
     if (!s.boat) { const deep = sunk > .1 && SEA - terrain(this.x, this.z) > s.cg + .5; /* on the beach the water only slows you down */ this.soak = deep ? this.soak + dt : Math.max(0, this.soak - dt * 3); this.flood = clamp((this.soak - .4) / 1.2, 0, 1); this.lever = Math.min(this.lever, 1 - this.flood); }
     if (sunk && !s.boat) { ty -= this.wy * this.iy * 1.6 * sunk; tx -= this.wx * this.ix * 1.3 * sunk; tz -= this.wz * this.iz * 1.3 * sunk; }
@@ -139,7 +139,7 @@ export class Vehicle {
     this.vx += fx / m * dt; this.vy += fy / m * dt; this.vz += fz / m * dt; const bx = (R[0] * tx + R[1] * ty + R[2] * tz) / this.ix * dt, by = (R[3] * tx + R[4] * ty + R[5] * tz) / this.iy * dt, bz = (R[6] * tx + R[7] * ty + R[8] * tz) / this.iz * dt, da = Math.exp(-dt * .35);
     this.wx = (this.wx + R[0] * bx + R[3] * by + R[6] * bz) * da; this.wy = (this.wy + R[1] * bx + R[4] * by + R[7] * bz) * da; this.wz = (this.wz + R[2] * bx + R[5] * by + R[8] * bz) * da; const wl = Math.hypot(this.wx, this.wy, this.wz), wm = this.wild > 0 ? 12 : 9; if (this.wild > 0) this.wild -= contacts ? dt : dt * .4; if (wl > wm) { const f = wm / wl; this.wx *= f; this.wy *= f; this.wz *= f; }
     if (inp.park && contacts > 2 && !sunk && Math.hypot(this.vx, this.vz) < .4) this.vx = this.vz = this.wy = 0; /* parked cars stay put, even on a ramp */ this.x += this.vx * dt; this.y += this.vy * dt; this.z += this.vz * dt; const q = this.q, [X, Y, Z, W] = q, h = dt / 2; q[0] += h * (this.wx * W + this.wy * Z - this.wz * Y); q[1] += h * (this.wy * W + this.wz * X - this.wx * Z); q[2] += h * (this.wz * W + this.wx * Y - this.wy * X); q[3] += h * (-this.wx * X - this.wy * Y - this.wz * Z); const ql = Math.hypot(...q); for (let i = 0; i < 4; i++) q[i] /= ql;
-    this.axes(); this.walls();
+    this.axes(); this.walls(); if (!s.fly && !s.boat) railSqueeze(this, s.hx, s.hz, this.y - s.cg, this.y - s.cg + s.top);
     if (R[4] < .25 && sp < 3 && !this.wreck && !sunk) { this.flip += dt; if (this.flip > 1.6) this.upright(); } else this.flip = 0;
     const out = shore(this.x, this.z) - 900; if (out > 0) { const k = Math.min(1, out / 60) * 30 * dt; this.vx -= sign(this.x) * k; this.vz -= sign(this.z + 205) * k; } const lid = this.s.agile ? 620 : 420; /* room for a whole loop */ if (this.y > lid) this.vy -= (this.y - lid) * dt;
     if (!Number.isFinite(this.x + this.y + this.z + this.q[0] + this.vx)) this.place(0, 48, 0);

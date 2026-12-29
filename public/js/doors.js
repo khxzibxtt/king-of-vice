@@ -41,8 +41,8 @@ function bay(rim, h) { // the space for the engine: from the edge of the opening
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); const flat = g.toNonIndexed(); flat.computeVertexNormals(); g.dispose(); return flat; }
 
 export class Doors {
-  constructor(view, plain, d = []) { this.view = view; this.plain = plain; this.type = view.type; this.d = d; this.t = TRUNKS[view.type]?.cut.length ? TRUNKS[view.type] : null; this.h = HOODS[view.type] || null; this.hood = 0; this.lidX = this.hoodX = 1; /* more than 1: thrown open by the wind */ this.lids = this.t ? (this.t.kind === 'barn' ? 2 : 1) : 0; this.u = this.d.map(() => 0); this.lid = 0; this.keep = false; /* somebody sits in there */ this.list = null; this.shown = false; }
-  get open() { return this.keep || this.lid > .002 || this.hood > .002 || this.u.some((u) => u > .002); }
+  constructor(view, plain, d = []) { this.view = view; this.plain = plain; this.type = view.type; this.d = d; this.t = TRUNKS[view.type]?.cut.length ? TRUNKS[view.type] : null; this.h = HOODS[view.type] || null; this.hood = 0; this.gone = false; /* bonnet flown away */ this.lidX = this.hoodX = 1; /* more than 1: thrown open by the wind */ this.lids = this.t ? (this.t.kind === 'barn' ? 2 : 1) : 0; this.u = this.d.map(() => 0); this.lid = 0; this.keep = false; /* somebody sits in there */ this.list = null; this.shown = false; }
+  get open() { return this.keep || this.gone || this.lid > .002 || this.hood > .002 || this.u.some((u) => u > .002); }
   build() {
     const { view, d, t, h } = this, body = view.root.children[0], hx = SIZE[this.type][0]; view.root.updateMatrixWorld(true); const inv = body.matrixWorld.clone().invert(), mesh = [], M = new Map(), p = new THREE.Vector3(); this.body = body;
     (function walk(o, me) { if (SKIP.test(o.name) || (view.solo && o.name === 'interior')) return; if (o.isMesh && o.geometry.attributes.position) { mesh.push(o); M.set(o, inv.clone().multiply(o.matrixWorld)); } for (const c of o.children) walk(c, me); })(body, this);
@@ -76,7 +76,7 @@ export class Doors {
   apply() { // turns every part to where it has to be
     this.show(this.open); if (!this.shown) return; const { d, t, piv } = this, e = (u) => u * u * (3 - 2 * u); d.forEach((q, n) => { const u = e(this.u[n]), g = piv[n]; if (q.kind === 'slide') { g.position.x = g.userData.x ??= g.position.x; g.position.x += q.side * Math.min(1, u * 4) * .1; g.position.z = q.hinge - u * .86; } else g.rotation.y = -q.side * u * q.max; });
     if (t) { const u = e(this.lid) * this.lidX, n = d.length; if (this.lids > 1) { piv[n].rotation.y = -u * t.open; piv[n + 1].rotation.y = u * t.open; } else piv[n].rotation.x = u * t.open; piv[piv.length - 2].visible = u < .01; if (this.tub) this.tub.visible = this.keep || u > .01; }
-    if (this.h) { const u = e(this.hood) * this.hoodX; piv[this.H].rotation.x = u * this.h.open; this.room.visible = u > .002; piv[piv.length - 1].visible = u < .002; }
+    if (this.h) { const u = e(this.hood) * this.hoodX; piv[this.H].rotation.x = u * this.h.open; piv[this.H].visible = !this.gone; this.room.visible = this.gone || u > .002; piv[piv.length - 1].visible = !this.gone && u < .002; } // gone: no bonnet panel, engine exposed
   }
   drop() { // back to one piece: before a crash bends it, or when the model changes
     if (this.list) { this.show(false); for (const g of this.piv) g.removeFromParent(); for (const f of this.frames || []) { f.geometry.dispose(); f.removeFromParent(); } for (const l of this.shell || []) l.removeFromParent(); this.shell = null; this.tub?.geometry.dispose(); this.tub?.removeFromParent(); if (this.room) { this.room.children[0].geometry.dispose(); this.room.removeFromParent(); this.room = null; } } this.list = null; this.frames = null; this.shown = false; }

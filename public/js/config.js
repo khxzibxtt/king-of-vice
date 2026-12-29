@@ -39,7 +39,7 @@ export const TUNE = {
   floats: 4, sinkOut: 8, sinkAway: 16, // seconds in deep water: it floats this long, then you are pushed out, then the wreck is taken away
   tagFar: 90, // metres: names of players farther away are not shown
   carry: .62,         // how fast you still walk with something heavy in your arms
-  rattle: 12, slam: 24, // m/s: an open hood or trunk shakes from this speed, and is thrown wide open at this one
+  rattle: 12, slam: 24, bonnetCost: 2500, // m/s: an open hood shakes, is thrown wide, then flies away at slam speed; a new bonnet at a repair shop costs bonnetCost
   popHit: 11,         // m/s: a crash this hard can make a hood or trunk jump open
   drops: 200, dropLife: 300000, // things lying on the ground in one room, and how long they stay (ms)
 };

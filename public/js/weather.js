@@ -33,16 +33,16 @@ export class Weather {
       fragmentShader: 'uniform float uNight,uFlash; uniform vec3 uHor; varying float vA; varying float vX; void main(){ if(vA<.01) discard; gl_FragColor=vec4(uHor*.55+vec3(.42,.46,.5)*(1.-uNight*.55)+uFlash*.4,vA*(1.-vX*vX)*.62); }' })); this.rain.frustumCulled = false; this.rain.renderOrder = 8; this.rain.visible = false; scene.add(this.rain);
     this.bolt = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xdfe8ff, side: THREE.DoubleSide, toneMapped: false, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.bolt.frustumCulled = false; this.bolt.renderOrder = 6; this.bolt.visible = false; scene.add(this.bolt);
   }
-  get hour() { const m = this.clock(); return m in HOLD ? HOLD[m] : (hourAt(this.now()) + this.shift + 48) % 24; }
+  get hour() { return 13; } // always bright daytime for everyone (Khxzi): no night, no sunset darkness
   goto(h) { this.shift += h - this.hour; this.renew(); } // sleep until this hour
   renew() { this.wait = this.turnIn = this.cubeIn = 0; this.first = true; } // at once, not slowly
-  get dark() { const h = this.hour; return h > 19.2 || h < 5.6; }
+  get dark() { return false; } // always day
   strike(n, far) { // a crooked line of light from the clouds to the ground
     const c = this.cam.position, a = hash(n + .5) * 6.283, x = c.x + Math.sin(a) * far, z = c.z + Math.cos(a) * far, sx = Math.cos(a), sz = -Math.sin(a), v = [], ix = []; const line = (ox, oy, w, end, seed, wild) => { let u = ox, y = oy, k = 0; while (y > end && k < 40) { const nu = u + (hash(seed + k * 1.7) - .5) * wild, ny = y - 9 - hash(seed + k * 3.1) * 14, o = v.length / 3; for (const [q, h, s] of [[u, y, -w], [u, y, w], [nu, ny, -w], [nu, ny, w]]) v.push(x + sx * (q + s), h, z + sz * (q + s)); ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); if (w > .8 && hash(seed + k * 5.3) > .72) line(nu, ny, w * .45, ny - 60 - hash(seed + k) * 60, seed + k * 9.1 + 3, wild * 1.5); u = nu; y = ny; w *= .97; k++; } };
     line(0, 300, 1 + far * .0016, 0, n * 3.3, 26); const g = this.bolt.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); this.flash = 1; this.lit = .34; this.sound.thunder(1 - far / 1100, far / 340);
   }
   update(dt, me) {
-    const sec = this.now(), kind = skyFor(sec, this.mode()), rain = kind ? kind === 2 ? 1 : .62 : 0, q = (v, to, s) => (this.first ? to : v + C.clamp(to - v, -dt / s, dt / s)); this.grey = q(this.grey, kind ? kind === 2 ? 1 : .86 : 0, 22); this.fall = q(this.fall, this.grey > .45 || this.first ? rain : 0, 9); this.wet = q(this.wet, rain ? 1 : 0, rain ? 14 : 45);
+    const sec = this.now(), kind = 0 /* always clear bright sky */, rain = kind ? kind === 2 ? 1 : .62 : 0, q = (v, to, s) => (this.first ? to : v + C.clamp(to - v, -dt / s, dt / s)); this.grey = q(this.grey, kind ? kind === 2 ? 1 : .86 : 0, 22); this.fall = q(this.fall, this.grey > .45 || this.first ? rain : 0, 9); this.wet = q(this.wet, rain ? 1 : 0, rain ? 14 : 45);
     /* lightning: everyone sees it at the same moment */
     if (kind === 2 && this.fall > .5) { const slot = Math.floor(sec / 6.5), at = hash(slot * 1.31) * 4.5; if (slot !== this.struck && sec % 6.5 >= at) { this.struck = slot; if (hash(slot * 2.17) < .72 && sec % 6.5 < at + 1) this.strike(slot % 9973, 260 + hash(slot * 4.9) * 620); } }
     this.lit = Math.max(0, (this.lit || 0) - dt); this.flash = this.lit > 0 ? (this.lit > .24 || (this.lit < .17 && this.lit > .1) ? 1 : .35) : Math.max(0, this.flash - dt * 3); U.uFlash.value = this.flash; this.bolt.visible = this.lit > .06; this.bolt.material.opacity = this.flash;
