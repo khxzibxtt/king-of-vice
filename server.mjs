@@ -21,6 +21,7 @@ import { Work } from './work.mjs';
 import { Heist } from './heist.mjs';
 import { Salvage } from './salvage.mjs';
 import { Park } from './park.mjs';
+import { NpcChat, npcRoutes } from './npc.mjs';
 import { outOf, POCKET, METRO } from './public/js/metro.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -197,8 +198,10 @@ function saveGame(req, res, load) { // load: {code} gives {data} back. Otherwise
   });
 }
 
+const npcChat = new NpcChat(); // keys come from the server environment only (see npc.mjs); no key = offline fallback lines
 export const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (npcRoutes(req, res, url, npcChat)) return; // GET /api/npcs, POST /api/npc-chat
   if (url.pathname === '/api/sync' && req.method === 'POST') return sync(req, res);
   if (url.pathname === '/api/account' && req.method === 'POST') return account(req, res);
   if (url.pathname === '/api/code' && req.method === 'POST') return askCode(req, res);
