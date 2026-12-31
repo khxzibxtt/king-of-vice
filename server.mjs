@@ -78,18 +78,20 @@ const cleanMeta = (m) => ({
 const cleanText = (t) => String(t).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120); // chat
 const numbers = (a, max) => Array.isArray(a) && a.length <= max && a.every((v) => typeof v === 'number' && Number.isFinite(v));
 
+const posOf = (p) => { const s = p.state; return s ? (s[1] ? [s[4], s[5], s[6]] : [s[17], s[18], s[19]]) : null; }; // driving: car place, on foot: walker place
+const near = (a, b) => { const x = posOf(a), y = posOf(b); return !!(x && y && Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) <= 60); }; // voice handshake only between nearby players
 class Player {
-  constructor(send) { this.id = nextId++; this.send = send; this.meta = cleanMeta(); this.state = null; this.fresh = false; this.seen = Date.now(); this.tokens = 20; this.lastTok = Date.now(); this.talk = 5; this.lastTalk = Date.now(); this.room = null; this.queue = null; this.crew = null; this.key = ''; this.back = this.hold = null; this.look = 0; this.lastLook = 0; this.code8 = ''; this.shut = null; }
+  constructor(send) { this.id = nextId++; this.send = send; this.meta = cleanMeta(); this.state = null; this.fresh = false; this.seen = Date.now(); this.tokens = 20; this.lastTok = Date.now(); this.talk = 5; this.lastTalk = Date.now(); this.room = null; this.queue = null; this.crew = null; this.key = ''; this.back = this.hold = null; this.look = 0; this.lastLook = 0; this.code8 = ''; this.shut = null; this.voice = false; }
   join(ref, meta, key, acc) { // acc: the save number, which proves whose name it is
     const code = cleanRoom(ref), name = nameFor(cleanMeta(meta).n, acc, null); if (!name) { this.send(JSON.stringify({ t: 'name', no: 1 })); return false; } if (saves.has(acc)) { this.code8 = acc; for (const r of rooms.values()) for (const p of [...r.values()]) if (p.code8 === acc) { if (!key || p.key !== key) p.send(JSON.stringify({ t: 'moved' })); /* the same page coming back needs no message */ p.leave(); p.shut?.(); } } /* the same account again: the old connection makes room */ const room = rooms.get(code) || new Map();
     if (room.size >= MAX_ROOM) { this.send(JSON.stringify({ t: 'full' })); return false; }
     rooms.set(code, room); this.room = room; this.code = code; this.meta = { ...cleanMeta(meta), n: name }; room.set(this.id, this); room.crew ||= new Crew(room); this.crew = room.crew; this.crew.rank = rank; room.law ||= new Law(room); room.team ||= new Team(room, room.crew, rank); room.work ||= new Work(room, room.crew, rank); room.heist ||= new Heist(room, room.crew, room.law, rank); room.park ||= new Park(room, rank); room.salvage ||= new Salvage(room, rank); room.prison ||= new Prison(room, room.crew, room.law, rank); room.spy ||= new Spy(room, room.crew, rank); room.fish ||= new Fishing(room, room.crew, rank); room.drift ||= new Drift(room, room.crew, rank); this.work = null; this.key = typeof key === 'string' ? key.slice(0, 24) : ''; this.crew.hello(this); room.law.hello(this); // the key finds your old seat again after a lost connection
-    this.send(JSON.stringify({ t: 'w', id: this.id, now: Date.now(), ref: code, ps: [...room.values()].filter((p) => p !== this).map((p) => ({ id: p.id, m: p.meta, s: p.raw || p.state })), ...this.crew.all() })); this.send(JSON.stringify(room.law.rows(Date.now()))); room.team.hello(this); room.work.hello(this); room.heist.hello(this); room.salvage.hello(this); room.park.hello(this); room.prison.hello(this); room.fish.hello(this); auction.hello(this); rank.tell(this);
+    this.send(JSON.stringify({ t: 'w', id: this.id, now: Date.now(), ref: code, ps: [...room.values()].filter((p) => p !== this).map((p) => ({ id: p.id, m: p.meta, s: p.raw || p.state })), voices: [...room.values()].filter((p) => p.voice).map((p) => p.id), ...this.crew.all() })); this.send(JSON.stringify(room.law.rows(Date.now()))); room.team.hello(this); room.work.hello(this); room.heist.hello(this); room.salvage.hello(this); room.park.hello(this); room.prison.hello(this); room.fish.hello(this); auction.hello(this); rank.tell(this);
     this.others(JSON.stringify({ t: 'j', id: this.id, m: this.meta }));
     return true;
   }
   leave() {
-    if (!this.room) return;
+    if (!this.room) return; this.voice = false;
     this.others(JSON.stringify({ t: 'l', id: this.id })); this.crew.bye(this); this.room.delete(this.id); this.room.law.bye(this); this.room.team.bye(this); this.room.work.bye(this); this.room.park.bye(this); this.room.prison.bye(this); this.room.spy.bye(this); this.room.fish.bye(this); this.room.drift.bye(this);
     if (!this.room.size) rooms.delete(this.code);
     this.room = null;
@@ -112,7 +114,9 @@ class Player {
       else if (m[0] === 'p' && Number.isFinite(m[1])) this.send(JSON.stringify(['p', m[1], Date.now()]));
       else if (m[0] === 'e' && typeof m[1] === 'string' && m[1].length < 12 && numbers(m.slice(2), 16) && this.spend()) this.others(JSON.stringify(['e', this.id, ...m.slice(1)]));
       else if (m[0] === 'c' && typeof m[1] === 'string') this.chat(m[1]);
-    } else if (m && m.t === 'acc' && !this.code8 && saves.has(m.a) && this.spend()) { this.code8 = m.a; rank.tell(this); /* a new player just got a saved game: their XP moves into it */ } else if (m && m.t === 'm' && this.spend()) { const n = nameFor(cleanMeta(m.m).n, this.code8, this); this.meta = { ...cleanMeta(m.m), n: n || this.meta.n }; if (!n) this.send(JSON.stringify({ t: 'name' })); this.others(JSON.stringify({ t: 'm', id: this.id, m: this.meta })); }
+    } else if (m && m.t === 'voice') { const on = !!m.on; if (on !== this.voice) { this.voice = on; this.others(JSON.stringify({ t: 'voice', id: this.id, on: on ? 1 : 0 })); } }
+    else if (m && m.t === 'rtc' && this.voice && Number.isInteger(m.to) && m.d && typeof m.d === 'object') { const to = this.room.get(m.to); if (to && to !== this && to.voice && JSON.stringify(m.d).length < 12000 && (m.d.type !== 'offer' || near(this, to))) to.send(JSON.stringify({ t: 'rtc', from: this.id, d: m.d })); }
+    else if (m && m.t === 'acc' && !this.code8 && saves.has(m.a) && this.spend()) { this.code8 = m.a; rank.tell(this); /* a new player just got a saved game: their XP moves into it */ } else if (m && m.t === 'm' && this.spend()) { const n = nameFor(cleanMeta(m.m).n, this.code8, this); this.meta = { ...cleanMeta(m.m), n: n || this.meta.n }; if (!n) this.send(JSON.stringify({ t: 'name' })); this.others(JSON.stringify({ t: 'm', id: this.id, m: this.meta })); }
   }
 }
 
@@ -222,7 +226,7 @@ export const server = http.createServer((req, res) => {
   sendFile(req, res, url.pathname);
 });
 
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 32768 });
 wss.on('connection', (ws) => {
   const p = new Player((text, state) => { if (ws.readyState === 1 && !(state && ws.bufferedAmount > 32768)) ws.send(text); }); // a slow line skips old positions instead of lagging
   p.shut = () => ws.close(); ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
