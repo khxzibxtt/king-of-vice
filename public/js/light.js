@@ -25,10 +25,10 @@ class Map3 {
   aim(x, y) { const t = 2 * this.r / this.n; this.x = Math.round(x / t) * t; this.y = Math.round(y / t) * t; this.k.set(.5 / this.r, .5 - this.x * .5 / this.r, .5 - this.y * .5 / this.r); }
 }
 export class SunShadows {
-  constructor(renderer, scene, sky) {
+  constructor(renderer, scene, sky, size = 2048) { this.eco = size < 2048; this.tick = 0;
     this.R = renderer; this.scene = scene; this.still = new THREE.Scene(); this.stage = new THREE.Scene(); this.still.matrixWorldAutoUpdate = this.stage.matrixWorldAutoUpdate = scene.matrixWorldAutoUpdate = false; this.stage.overrideMaterial = flat; this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, DEEP); this.cam.matrixAutoUpdate = false; this.basis = new THREE.Matrix4(); this.x = new THREE.Vector3(); this.y = new THREE.Vector3(); this.z = new THREE.Vector3();
-    this.all = new Map3(2048, 560); this.near = new Map3(2048, 64); this.move = new Map3(1024, 17); U.uShA.value = this.all.depth; U.uShB.value = this.near.depth; U.uShC.value = this.move.depth; U.uKA.value = this.all.k; U.uKB.value = this.near.k; U.uKC.value = this.move.k;
-    renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; const s = sky.sun.shadow; sky.sun.castShadow = true; s.map = { texture: this.near.depth, dispose() {} }; s.mapSize.set(2048, 2048); s.normalBias = .06; this.three = s.matrix; this.stale = true;
+    this.all = new Map3(size, 560); this.near = new Map3(size, 64); this.move = new Map3(size / 2, 17); U.uShA.value = this.all.depth; U.uShB.value = this.near.depth; U.uShC.value = this.move.depth; U.uKA.value = this.all.k; U.uKB.value = this.near.k; U.uKC.value = this.move.k;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; const s = sky.sun.shadow; sky.sun.castShadow = true; s.map = { texture: this.near.depth, dispose() {} }; s.mapSize.set(size, size); s.normalBias = .06; this.three = s.matrix; this.stale = true;
   }
   add(geo, material = flat, many) { const m = many ? new THREE.InstancedMesh(geo, material, many.instanceMatrix.count) : new THREE.Mesh(geo, material); if (many) { m.instanceMatrix = many.instanceMatrix; m.frustumCulled = many.frustumCulled; m.boundingSphere = many.boundingSphere; m.many = many; } this.still.add(m); return m; } // something that stands still
   turn() { // the sun has moved
@@ -42,7 +42,7 @@ export class SunShadows {
   }
   update(cam, me) { // me: whoever the camera follows
     const away = cam.position.x > 500; if (away !== !!this.away) { this.away = away; O.set(away ? 960 : 0, 0, away ? -240 : -205); this.stale = true; } if (this.stale) this.turn(); cam.getWorldDirection(f); const l = Math.hypot(f.x, f.z) || 1, [x, y] = this.spot(cam.position.x + f.x / l * 26, 0, cam.position.z + f.z / l * 26); const sp = Math.hypot(me.vx || 0, me.vz || 0), gap = sp > 30 && cam.position.y > 55 ? 1e6 /* high up the map of the whole island is sharp enough */ : sp > 55 ? 26 : 11; if (Math.hypot(x - this.near.x, y - this.near.y) > gap || this.dirty) { this.dirty = false; for (const c of this.still.children) if (c.many) c.count = c.many.count; this.near.aim(x, y); const n = this.near, k = .5 / n.r; this.three.set(k, 0, 0, .5 - n.x * k, 0, k, 0, .5 - n.y * k, 0, 0, -1 / DEEP, .5 - .0002, 0, 0, 0, 1).multiply(MB.makeBasis(this.x, this.y, this.z).setPosition(O).invert()); this.draw(n, this.still); }
-    this.stage.children = this.scene.children.filter((q) => q.visible && (q.layers.mask >> MOVING & 1 || (q.isGroup && Math.abs(q.position.x - me.x) + Math.abs(q.position.z - me.z) < 34))); this.move.aim(...this.spot(me.x, me.y, me.z)); this.draw(this.move, this.stage);
+    this.stage.children = this.scene.children.filter((q) => q.visible && (q.layers.mask >> MOVING & 1 || (q.isGroup && Math.abs(q.position.x - me.x) + Math.abs(q.position.z - me.z) < 34))); if (!this.eco || this.tick++ % 2 === 0) { this.move.aim(...this.spot(me.x, me.y, me.z)); this.draw(this.move, this.stage); } /* phone: moving shadows every other frame */
   }
 }
 const MB = new THREE.Matrix4();
