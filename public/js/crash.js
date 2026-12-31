@@ -56,4 +56,4 @@ export class Wheels { // wheels that came off: they roll away, bounce and fall o
   }
 }
 // smoke from a damaged engine, then fire. o: {x, y, z, vx, vz}, f: forward and up of the car
-export function fumes(dust, o, fx, fy, fz, s, hp, dt) { if (hp > 45 || s.fly || s.sub) return; const x = o.x + fx * s.hz * .68, y = o.y + fy * s.hz * .68 + .35, z = o.z + fz * s.hz * .68; if (Math.random() < dt * (hp > 28 ? 16 : 26)) dust.burst(hp > 28 ? 'steam' : 'soot', x, y, z, 1, o.vx, o.vz); if (hp < 14 && Math.random() < dt * 40) dust.burst('fire', x, y, z, 1); }
+export function fumes(dust, o, fx, fy, fz, s, hp, dt) { if (hp > 112 || s.fly || s.sub) return; const x = o.x + fx * s.hz * .68, y = o.y + fy * s.hz * .68 + .35, z = o.z + fz * s.hz * .68; if (Math.random() < dt * (hp > 70 ? 16 : 26)) dust.burst(hp > 70 ? 'steam' : 'soot', x, y, z, 1, o.vx, o.vz); if (hp < 35 && Math.random() < dt * 40) dust.burst('fire', x, y, z, 1); }

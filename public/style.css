@@ -228,3 +228,27 @@ body.shopping :is(#act,#pads,#mini,#bar,#gun,#job,#hint){visibility:hidden!impor
 #voicebtn.talking{box-shadow:0 0 0 3px rgba(61,220,132,.45)}
 #mutebtn{position:absolute;left:calc(var(--l) + var(--map) + 132px);top:calc(var(--t) + 66px);padding:7px 13px;border-radius:17px;border:1px solid var(--line);background:rgba(16,22,38,.9);color:var(--ink);font-size:13px;font-weight:700;cursor:pointer}
 @media (max-aspect-ratio:9/10){#voicebtn{left:var(--l);top:calc(var(--t) + var(--map) + 96px)}#mutebtn{left:calc(var(--l) + 116px);top:calc(var(--t) + var(--map) + 96px)}}
+
+/* clean organised HUD: small translucent controls grouped in the corners, centre of the screen stays clear */
+.pad{--tint:rgba(12,17,30,.38);border-color:rgba(255,255,255,.14)}
+#voicebtn,#mutebtn{padding:5px 10px;font-size:12px;border-radius:15px;background:rgba(16,22,38,.78)}
+#mutebtn{left:calc(var(--l) + var(--map) + 122px)}
+@media (max-aspect-ratio:9/10){#mutebtn{left:calc(var(--l) + 106px)}}
+@media (max-height:520px) and (orientation:landscape){
+.touch{--u:clamp(46px,calc(var(--vm)*14.5),62px);--map:clamp(80px,calc(var(--vm)*21),102px)}
+.touch #cash{font-size:15px;padding:2px 10px}
+.touch #bar button{width:46px;height:46px}
+.touch #hud #gun{top:calc(var(--t) + 46px);padding:0 10px;font-size:13px}
+.touch #hud #dash{left:calc(var(--side) + 118px);gap:4px}
+.touch #hud #dial{width:112px;height:44px}
+.touch #hud #dash button{min-height:40px;padding:0 7px;font-size:11px}
+#voicebtn{left:var(--side);top:calc(var(--t) + 70px)}
+#mutebtn{left:calc(var(--side) + 104px);top:calc(var(--t) + 70px)}
+.touch #stars{top:calc(var(--t) + 108px);font-size:16px}
+.touch:not(.chatting) #talk{top:calc(var(--t) + 140px)}
+.touch .p-out{right:var(--r);bottom:calc(var(--b) + var(--u)*2.9);width:calc(var(--u)*.95);height:calc(var(--u)*.8)}
+.touch [data-kind=heli] .p-out{right:var(--r);bottom:calc(var(--b) + var(--u)*2.9)}
+.touch .p-horn{left:var(--l);bottom:calc(var(--b) + var(--u)*2.45);width:calc(var(--u)*.85);height:calc(var(--u)*.85)}
+.touch #act{bottom:var(--b)}
+.touch #act button{min-height:42px;padding:0 13px;font-size:13px}
+}

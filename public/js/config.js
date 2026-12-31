@@ -143,7 +143,7 @@ export const LAW = {
     { cap: 5, mix: { tank: 1, swat: 2, suv: 1 } },
     { cap: 6, mix: { gunship: 1, tank: 1, army: 2, swat: 1 } }],
   units: { // hp, top: m/s, crew: officers inside, world: most of this kind in the whole room
-    police: { hp: 100, top: 40, crew: 2 }, suv: { hp: 140, top: 43, crew: 2 }, swat: { hp: 280, top: 36, crew: 3 }, army: { hp: 260, top: 38, crew: 3 }, tank: { hp: 700, top: 12, crew: 1, world: 2 }, gunship: { hp: 320, top: 34, crew: 2, world: 2 } },
+    police: { hp: 250, top: 40, crew: 2 }, suv: { hp: 350, top: 43, crew: 2 }, swat: { hp: 700, top: 36, crew: 3 }, army: { hp: 650, top: 38, crew: 3 }, tank: { hp: 1750, top: 12, crew: 1, world: 2 }, gunship: { hp: 800, top: 34, crew: 2, world: 2 } },
   feet: [0, 1, 2, 4, 4, 4],       // officers on foot at the same time
   aim: { best: .5, far: 62, run: .055, cover: .45, react: .9, burst: 3, pause: 1.1, clip: 12, reload: 2.6 }, // best: chance close by. far: metres where it is zero. run: how much your speed helps you. react: seconds before the first shot
   shell: { warn: 1.9, reload: 7.5, r: 6, range: 110, off: 2.6 },   // the tank: seconds of warning, seconds between shots, size, how far, how many metres it misses by
@@ -333,7 +333,7 @@ export const METRO = {
   trains: 4, cars: 4, long: 18, half: 1.45, floor: 1.05, roof: 3.5, // carriages of 18 m, coupling to coupling. Heights above the rails
   fast: 20, push: 1.3, stop: 20, open: [1.4, 17.6], // metres per second, how hard it speeds up and brakes, seconds in a station, when the doors are open
   deep: -9.2, high: 9, wall: 2.6, top: 5.35, // height of the rails under the city and on the viaduct, half the width of the tunnel, its ceiling above the rails
-  doors: [-5.6, 0, 5.6], door: .75, cash: 3, bags: 6, bag: 9000, cool: 600, lock: 6, guards: [[2, .7, 6.5], [3, -.7, 3], [3, .7, -4]], hp: 100, xp: 150, warn: 2.6, hurt: 45, // the last carriage carries money: bags, dollars in each, seconds until there is money again, seconds to open its lock, guards [carriage, left, forward], their health, XP for the robbery, seconds of warning before something low, damage when it hits you
+  doors: [-5.6, 0, 5.6], door: .75, cash: 3, bags: 6, bag: 9000, cool: 600, lock: 6, guards: [[2, .7, 6.5], [3, -.7, 3], [3, .7, -4]], hp: 250, xp: 150, warn: 2.6, hurt: 45, // the last carriage carries money: bags, dollars in each, seconds until there is money again, seconds to open its lock, guards [carriage, left, forward], their health, XP for the robbery, seconds of warning before something low, damage when it hits you
   low: [[60, .8], [190, .8], [330, 1.4], [430, .8], [560, 1.4], [700, .8]], // things that hang low over the roof: after so many metres of tunnel, metres of room above the roof
 };
 

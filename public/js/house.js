@@ -29,7 +29,7 @@ class House {
   /* ---------- the cars in the garage. A car that lives here is standing in its place whenever you drive another one ---------- */
   park() { // you got out in here: this is the car's place from now on
     const { G, slots, V } = this, v = G.v; if (!this.own || !this.inGarage(v)) return; if (!fits(v.s)) return this.say('This one is too big to live in the garage', 3000); let k = slots.indexOf(v.type); if (k < 0) { const s = slots.map((t, n) => [Math.abs(V.slots[n] - v.z), n, t]).sort((a, b) => a[0] - b[0]).find((q) => !q[2]); if (!s) return this.say('This garage is full. Open the phone, then Homes, to move a car out', 4200); k = s[1]; this.put(k, v.type); this.sound.win(); }
-    const hurt = v.hp < 99 || G.view.skin; this.say(`Your ${v.s.name} is saved in your garage.${hurt ? ' Tap FIX CAR to repair it.' : ''} ${slots.filter(Boolean).length} of ${slots.length} places used`, 3800);
+    const hurt = v.hp < 249 || G.view.skin; this.say(`Your ${v.s.name} is saved in your garage.${hurt ? ' Tap FIX CAR to repair it.' : ''} ${slots.filter(Boolean).length} of ${slots.length} places used`, 3800);
   }
   put(k, type) { this.homes.forget(type); this.slots[k] = type; this.homes.store(); } // a car lives in one garage only
   out(k) { const s = this.spots[k]; if (s) this.parked.remove(s); this.spots[k] = null; }
@@ -42,7 +42,7 @@ class House {
   use() { // F or the round button. Answers whether it did something
     if (this.word === 'BUY') { this.buy(this.home); return true; } if (this.word === 'SLEEP') { this.sleep(); return true; } if (this.word === 'CLOTHES') { this.clothes(); return true; } return false;
   }
-  sleep() { if (this.asleep) return; this.asleep = true; document.body.classList.add('dark'); setTimeout(() => { this.fight.hp = 100; this.day = this.night(); this.save(); }, 950); setTimeout(() => { document.body.classList.remove('dark'); this.asleep = false; this.say(this.day ? 'Good morning! You feel great' : 'Good evening! You feel great', 3000); }, 1700); }
+  sleep() { if (this.asleep) return; this.asleep = true; document.body.classList.add('dark'); setTimeout(() => { this.fight.hp = 250; this.day = this.night(); this.save(); }, 950); setTimeout(() => { document.body.classList.remove('dark'); this.asleep = false; this.say(this.day ? 'Good morning! You feel great' : 'Good evening! You feel great', 3000); }, 1700); }
   door() { const { V } = this; return this.G.driving ? [V.x1 + V.out, (V.doors[0][0] + V.doors[0][1]) / 2, -Math.PI / 2] : [V.x1 + 2.2, (V.front[0] + V.front[1]) / 2, -Math.PI / 2]; } // where you arrive when you go home
   update(dt) {
     const { G, V, X } = this, me = G.seated ? G.car : G.w, own = G.owns(this.home.id), far = Math.hypot(me.x - V.x0 - 10, me.z - (V.z0 + V.z1) / 2); if (this.guest && (own || G.t > this.guest.until)) this.guest = null; const sign = (own ? G.name : this.guest?.name || '') + own; if (this.signed !== sign) { this.own = own; this.signed = sign; this.paint(); } this.root.visible = Math.hypot(this.cam.position.x - V.x1, this.cam.position.z - V.wall) < 260;

@@ -73,7 +73,7 @@ export class Work { // one for every room
     const w = WORKS[t.j], left = (t.until - now) / 1000; let load = 1; if (st.take) { const own = q.c.b.filter((b) => b[1] === st.take).length; if (!own) return this.end(t, 'There is nothing in the vehicle. The load is lost'); load = min(1, own / w.steps[t.s - 1].n); q.c.b = q.c.b.filter((b) => b[1] !== st.take); this.crew.show(q.c); }
     t.spots = t.spots.filter((s) => s !== q); t.did++; if (st.plot) t.plots[q.k] = st.plot; if (st.rider === 'in') { t.hp = max(1, o.hp); t.care = 1; t.real = q.who || 0; const p = this.room.get(q.who); if (p) p.hail = 0; }
     let pay = st.pay ? st.pay[0] + q.m * st.pay[1] : 0; if (st.board) pay += st.board * (2 + q.id % 5) + (this.friends(q.c, t) * 200); if (st.price) pay *= priceAt(now); pay *= load; if (t.real && st.rider === 'out') { pay *= 1.3; t.real = 0; }
-    if (st.tip && left > 0) pay *= 1 + st.tip * min(1, left / q.all * 1.6) * max(.2, min(1, o.hp / (t.hp || 100))) * (w.care ? t.care : 1); if (pay || st.xp) this.pay(t, pay, st, w); if (w.care && st.tip) t.care = 1;
+    if (st.tip && left > 0) pay *= 1 + st.tip * min(1, left / q.all * 1.6) * max(.2, min(1, o.hp / (t.hp || 250))) * (w.care ? t.care : 1); if (pay || st.xp) this.pay(t, pay, st, w); if (w.care && st.tip) t.care = 1;
     if (t.did < st.n) { this.open(t, o, now); return this.show(t); } this.finish(t, st, o, now);
   }
   friends(c, t) { return c ? c.s.filter((id) => id && !t.who.includes(id)).length : 0; } // real players on the bus
